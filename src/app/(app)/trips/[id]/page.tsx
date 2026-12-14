@@ -60,7 +60,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         },
         me: { manages, agencyId: actor.agencyId, isSuperadmin: actor.isSuperadmin },
         createdBy: creator?.name ?? null,
-        agencies: view.agencies,
+        // The user's own agency first: its clients lead every list (APIS, rooming, excursions).
+        agencies: [...view.agencies].sort((a, b) => Number(b.id === actor.agencyId) - Number(a.id === actor.agencyId)),
         otherAgencies: others,
         travelers: view.travelers,
         rooms: view.rooms,

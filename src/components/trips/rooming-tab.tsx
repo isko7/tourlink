@@ -31,7 +31,9 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
       .sort((a, b) => (agencyById.get(a.agencyId)?.order ?? 99) - (agencyById.get(b.agencyId)?.order ?? 99) || a.position - b.position),
   })).filter((s) => s.rooms.length);
   const roomIds = new Set(data.rooms.map((r) => r.id));
-  const unassigned = data.travelers.filter((t) => !t.roomId || !roomIds.has(t.roomId));
+  const unassigned = data.travelers
+    .filter((t) => !t.roomId || !roomIds.has(t.roomId))
+    .sort((a, b) => (agencyById.get(a.agencyId)?.order ?? 99) - (agencyById.get(b.agencyId)?.order ?? 99) || a.position - b.position);
   const tripLabel = data.trip.name;
 
   return (

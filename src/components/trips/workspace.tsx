@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, BedDouble, CalendarDays, IdCard, Mountain, UserRound, Users } from "lucide-react";
+import { ArrowLeft, BedDouble, CalendarDays, Hash, IdCard, Moon, Mountain, UserRound, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
@@ -52,12 +52,28 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
               <h1 className="text-2xl font-semibold tracking-tight">{trip.name}</h1>
               <Badge tone={STATUS_TONE[trip.status]}>{STATUS_LABEL[trip.status]}</Badge>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="size-4" /> {dateRange(trip.startDate, trip.endDate)} · {nights(trip.startDate, trip.endDate)} nuits
-              </span>
-              {trip.reference && <span className="font-mono text-xs">{trip.reference}</span>}
-              {data.createdBy && <span>Créé par {data.createdBy}</span>}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <InfoPill icon={<CalendarDays className="size-4 text-accent" />}>
+                <span className="tabular-nums">{dateRange(trip.startDate, trip.endDate)}</span>
+              </InfoPill>
+              <InfoPill icon={<Moon className="size-4 text-accent" />}>{nights(trip.startDate, trip.endDate)} nuits</InfoPill>
+              {trip.reference && (
+                <InfoPill icon={<Hash className="size-4 text-accent" />}>
+                  <span className="font-mono">{trip.reference}</span>
+                </InfoPill>
+              )}
+              {data.createdBy && (
+                <InfoPill
+                  icon={
+                    <span
+                      className="size-2.5 rounded-full ring-1 ring-black/10"
+                      style={{ background: `#${data.agencies.find((a) => a.isCreator)?.color ?? "A8D08D"}` }}
+                    />
+                  }
+                >
+                  <span className="font-normal text-muted">Créé par</span> {data.createdBy}
+                </InfoPill>
+              )}
             </div>
           </div>
           <ExportMenu
@@ -141,6 +157,15 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
         </p>
       )}
     </div>
+  );
+}
+
+function InfoPill({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      {icon}
+      <span>{children}</span>
+    </span>
   );
 }
 

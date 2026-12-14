@@ -23,6 +23,7 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
   const [pending, start] = useTransition();
   const byId = useMemo(() => new Map(data.travelers.map((t) => [t.id, t])), [data.travelers]);
   const agencyById = useMemo(() => new Map(data.agencies.map((a) => [a.id, a])), [data.agencies]);
+  const agencyOrder = useMemo(() => new Map(data.agencies.map((a, i) => [a.id, i])), [data.agencies]);
 
   return (
     <div className="space-y-4">
@@ -62,7 +63,9 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.excursions.map((e) => {
-          const people = e.travelerIds.map((id) => byId.get(id)).filter(Boolean) as WorkspaceData["travelers"];
+          const people = (e.travelerIds.map((id) => byId.get(id)).filter(Boolean) as WorkspaceData["travelers"]).sort(
+            (a, b) => (agencyOrder.get(a.agencyId) ?? 99) - (agencyOrder.get(b.agencyId) ?? 99) || a.position - b.position,
+          );
           const full = e.capacity != null && e.totalRegistered >= e.capacity;
           return (
             <Card key={e.id} className="flex flex-col">
