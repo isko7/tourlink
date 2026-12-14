@@ -23,7 +23,7 @@ export function AgenciesTab({ data }: { data: WorkspaceData }) {
     <Card>
       <CardHeader
         title="Agences participantes"
-        description="Seules ces agences voient le dossier. Chacune ne voit que ses propres clients ; les agences master voient tout."
+        description="Seules ces agences voient le dossier. Chacune voit tous les voyageurs, mais l'identité des clients des autres agences lui est masquée et elle ne modifie que les siens."
         actions={
           data.otherAgencies.length > 0 && (
             <div className="flex gap-2">

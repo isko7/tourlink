@@ -62,7 +62,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
           </div>
           <ExportMenu
             variant="primary"
-            label={me.manages ? "Exports fusionnés" : "Exporter mes données"}
+            label={me.manages ? "Exports fusionnés" : "Exporter"}
             items={[
               { label: "APIS", hint: "Excel", href: exportUrl(trip.id, "apis", "xlsx") },
               { label: "APIS", hint: "CSV", href: exportUrl(trip.id, "apis", "csv") },

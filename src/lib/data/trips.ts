@@ -19,16 +19,16 @@ export interface TripListItem {
   pax: number;
   tl: number;
   mine: number;
-  agencies: { name: string; color: string }[];
-  /** Name of the agency that created the trip. */
+  /** Name and color of the agency that created the trip. */
   createdBy: string | null;
+  createdByColor: string | null;
   /** The user manages this trip (super admin, or their agency created it). */
   manages: boolean;
 }
 
 export async function listTrips(
   actor: Actor,
-  opts: { q?: string; scope?: "upcoming" | "past" | "all"; page?: number },
+  opts: { q?: string; scope?: "upcoming" | "past" | "all"; page?: number; mine?: boolean },
 ): Promise<{ items: TripListItem[]; total: number }> {
   const today = new Date().toISOString().slice(0, 10);
   const where: SQL[] = [];
@@ -38,6 +38,8 @@ export async function listTrips(
       sql`(${trips.createdByAgencyId} = ${actor.agencyId} or exists (select 1 from ${tripAgencies} ta where ta.trip_id = ${sql.raw(`"trips"."id"`)} and ta.agency_id = ${actor.agencyId}))`,
     );
   }
+  // "Only my trips": the ones the user's agency created.
+  if (opts.mine && actor.agencyId) where.push(eq(trips.createdByAgencyId, actor.agencyId));
   if (opts.q?.trim()) {
     const q = `%${opts.q.trim()}%`;
     where.push(or(ilike(trips.name, q), ilike(trips.reference, q))!);
@@ -64,11 +66,8 @@ export async function listTrips(
         pax: sql<number>`(select count(*)::int from ${travelers} t where t.trip_id = ${tripId} and not t.is_tour_leader)`,
         tl: sql<number>`(select count(*)::int from ${travelers} t where t.trip_id = ${tripId} and t.is_tour_leader)`,
         mine: sql<number>`(select count(*)::int from ${travelers} t where t.trip_id = ${tripId} and t.agency_id = ${me} and not t.is_tour_leader)`,
-        agencies: sql<{ name: string; color: string }[]>`coalesce((
-          select json_agg(json_build_object('name', a.short_name, 'color', coalesce(ta.color_override, a.color)) order by (a.id = ${sql.raw(`"trips"."created_by_agency_id"`)}) desc nulls last, ta.created_at)
-          from ${tripAgencies} ta join ${agencies} a on a.id = ta.agency_id where ta.trip_id = ${tripId}
-        ), '[]'::json)`,
         createdBy: sql<string | null>`(select a.name from ${agencies} a where a.id = ${sql.raw(`"trips"."created_by_agency_id"`)})`,
+        createdByColor: sql<string | null>`(select a.color from ${agencies} a where a.id = ${sql.raw(`"trips"."created_by_agency_id"`)})`,
         createdByAgencyId: trips.createdByAgencyId,
       })
       .from(trips)
