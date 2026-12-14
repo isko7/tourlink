@@ -95,7 +95,7 @@ Les autres branches et les pull requests obtiennent aussi une URL de prévisuali
 
 Mise en place, une seule fois :
 1. Importer le dépôt dans Vercel (framework Next.js détecté ; `vercel.json` est déjà fourni).
-2. **Storage → Neon** (Vercel Marketplace) : créer la base de production, puis une branche Neon pour le développement.
+2. **Storage → Neon** (Vercel Marketplace) : créer la base de production **en région Francfort (`aws-eu-central-1`)**, puis une branche Neon pour le développement. Les fonctions Vercel tournent aussi à Francfort (`regions: ["fra1"]` dans `vercel.json`) : latence minimale et données (passeports) hébergées dans l'UE.
 3. **Settings → Environment Variables** :
    - `DATABASE_URL` : URL *pooled* de la base de prod, cochée **Production** seulement ; URL de la branche de dev, cochée **Preview** ;
    - `ANTHROPIC_API_KEY` (et `ANTHROPIC_MODEL` si besoin) : Production et Preview ;
