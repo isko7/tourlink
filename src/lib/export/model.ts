@@ -188,7 +188,7 @@ export function buildRooming(
   const tl = placed.filter((t) => t.isTourLeader).length;
   const totalRooms = sections.reduce((n, s) => n + s.lines.length, 0);
 
-  // Legend: "13 PAX RICHOU DEPART NANTES + 1 TL DEPART NANTES"
+  // Legend: "<n> PAX <AGENCY> [DEPART <CITY>] [+ <n> TL]" per agency (and departure city)
   const legend: RoomingModel["legend"] = [];
   const groups = new Map<string, { agency: ExportAgency; dep: string | null; pax: number; tl: number }>();
   for (const t of placed) {

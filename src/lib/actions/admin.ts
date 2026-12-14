@@ -4,7 +4,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { agencies, sessions, users } from "@/db/schema";
+import { agencies, sessions, travelers, trips, users } from "@/db/schema";
 import { canManageUsersOf } from "@/lib/auth/permissions";
 import { hashPassword, passwordProblem } from "@/lib/auth/password";
 import { requireActor } from "@/lib/auth/session";
@@ -43,6 +43,56 @@ export async function saveAgency(agencyId: string | null, _: AdminResult, form: 
   else await db.insert(agencies).values(v);
   revalidatePath("/admin/agencies");
   return { ok: "Agence enregistrée." };
+}
+
+const OwnAgencySchema = AgencySchema.pick({ name: true, shortName: true, color: true, defaultDeparture: true });
+
+/**
+ * An agency admin edits their own agency. Only descriptive fields are read: the trip-creation
+ * right (master) and the active flag are never taken from the form, whatever the browser sends.
+ */
+export async function updateOwnAgency(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const actor = await requireActor();
+  if (actor.role !== "admin" || !actor.agencyId) return { error: "Réservé aux administrateurs d'agence." };
+  const parsed = OwnAgencySchema.safeParse({
+    name: form.get("name"),
+    shortName: form.get("shortName"),
+    color: form.get("color"),
+    defaultDeparture: String(form.get("defaultDeparture") ?? "").trim() || null,
+  });
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => i.message).join(" · ") };
+  await db
+    .update(agencies)
+    .set({
+      name: parsed.data.name,
+      shortName: parsed.data.shortName.toUpperCase(),
+      color: parsed.data.color.replace("#", "").toUpperCase(),
+      defaultDeparture: normCity(parsed.data.defaultDeparture),
+    })
+    .where(eq(agencies.id, actor.agencyId));
+  revalidatePath("/agency");
+  return { ok: "Agence enregistrée." };
+}
+
+/** Super admin only. Refused while the agency still has travelers or created trips (deactivate it instead). */
+export async function deleteAgency(agencyId: string): Promise<AdminResult> {
+  const actor = await requireActor();
+  if (!actor.isSuperadmin) return { error: "Réservé au super-administrateur." };
+  const [{ travelersCount, tripsCount }] = await db
+    .select({
+      travelersCount: sql<number>`(select count(*)::int from ${travelers} t where t.agency_id = ${agencyId})`,
+      tripsCount: sql<number>`(select count(*)::int from ${trips} t where t.created_by_agency_id = ${agencyId})`,
+    })
+    .from(agencies)
+    .where(eq(agencies.id, agencyId));
+  if (travelersCount > 0 || tripsCount > 0) {
+    return {
+      error: `Impossible de supprimer cette agence : elle a ${travelersCount} voyageur(s) et ${tripsCount} dossier(s) créé(s). Désactivez-la plutôt.`,
+    };
+  }
+  await db.delete(agencies).where(eq(agencies.id, agencyId));
+  revalidatePath("/admin/agencies");
+  return { ok: "Agence supprimée." };
 }
 
 const UserSchema = z.object({

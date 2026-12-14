@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, BedDouble, CalendarDays, IdCard, Mountain, UserRound, Users } from "lucide-react";
+import { ArrowLeft, BedDouble, CalendarDays, Hash, IdCard, Moon, Mountain, UserRound, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
@@ -36,7 +36,8 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
   };
 
   const mine = me.agencyId ? totals.byAgency[me.agencyId]?.pax ?? 0 : 0;
-  const visible = data.travelers.filter((t) => !t.isTourLeader);
+  // APIS completeness only covers travelers whose identity the user can see.
+  const visible = data.travelers.filter((t) => !t.isTourLeader && !t.masked);
   const apisDone = visible.filter((t) => t.birthDate && t.docNumber && t.docExpiryDate && t.nationality).length;
 
   return (
@@ -51,17 +52,33 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
               <h1 className="text-2xl font-semibold tracking-tight">{trip.name}</h1>
               <Badge tone={STATUS_TONE[trip.status]}>{STATUS_LABEL[trip.status]}</Badge>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="size-4" /> {dateRange(trip.startDate, trip.endDate)} · {nights(trip.startDate, trip.endDate)} nuits
-              </span>
-              {trip.reference && <span className="font-mono text-xs">{trip.reference}</span>}
-              {data.createdBy && <span>Créé par {data.createdBy}</span>}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <InfoPill icon={<CalendarDays className="size-4 text-accent" />}>
+                <span className="tabular-nums">{dateRange(trip.startDate, trip.endDate)}</span>
+              </InfoPill>
+              <InfoPill icon={<Moon className="size-4 text-accent" />}>{nights(trip.startDate, trip.endDate)} nuits</InfoPill>
+              {trip.reference && (
+                <InfoPill icon={<Hash className="size-4 text-accent" />}>
+                  <span className="font-mono">{trip.reference}</span>
+                </InfoPill>
+              )}
+              {data.createdBy && (
+                <InfoPill
+                  icon={
+                    <span
+                      className="size-2.5 rounded-full ring-1 ring-black/10"
+                      style={{ background: `#${data.agencies.find((a) => a.isCreator)?.color ?? "A8D08D"}` }}
+                    />
+                  }
+                >
+                  <span className="font-normal text-muted">Créé par</span> {data.createdBy}
+                </InfoPill>
+              )}
             </div>
           </div>
           <ExportMenu
             variant="primary"
-            label={me.manages ? "Exports fusionnés" : "Exporter mes données"}
+            label={me.manages ? "Exports fusionnés" : "Exporter"}
             items={[
               { label: "APIS", hint: "Excel", href: exportUrl(trip.id, "apis", "xlsx") },
               { label: "APIS", hint: "CSV", href: exportUrl(trip.id, "apis", "csv") },
@@ -71,8 +88,12 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
               { label: "Rooming list", hint: "Excel", href: exportUrl(trip.id, "rooming", "xlsx") },
               ...(data.excursions.length
                 ? [
-                    { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },
                     { label: "Toutes les excursions", hint: "PDF", href: exportUrl(trip.id, "excursion", "pdf", "all") },
+                    { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },
+                    ...data.excursions.flatMap((e) => [
+                      { label: e.name, hint: "PDF", href: exportUrl(trip.id, "excursion", "pdf", e.id) },
+                      { label: e.name, hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", e.id) },
+                    ]),
                   ]
                 : []),
             ]}
@@ -87,7 +108,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
             {me.manages ? (totals.tl ? `+ ${totals.tl} tour leader` : "Aucun tour leader") : `dont ${mine} de votre agence`}
           </p>
         </Kpi>
-        <Kpi icon={<BedDouble className="size-4" />} label={me.manages ? "Chambres" : "Vos chambres"}>
+        <Kpi icon={<BedDouble className="size-4" />} label="Chambres">
           <p className="text-xl font-semibold tabular-nums">{data.rooms.length}</p>
           <p className="text-xs text-muted">{data.travelers.filter((t) => !t.roomId).length} voyageur(s) sans chambre</p>
         </Kpi>
@@ -101,7 +122,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
         <Kpi icon={<Mountain className="size-4" />} label="Excursions">
           <p className="text-xl font-semibold tabular-nums">{data.excursions.length}</p>
           <p className="text-xs text-muted">
-            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s){me.manages ? "" : " de vos clients"}
+            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s)
           </p>
         </Kpi>
       </div>
@@ -132,10 +153,19 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
       {tab === "settings" && me.manages && <SettingsTab data={data} />}
       {!me.manages && (
         <p className="flex items-center gap-1.5 text-xs text-muted">
-          <UserRound className="size-3.5" /> Vous ne voyez et ne modifiez que les clients de votre agence.
+          <UserRound className="size-3.5" /> Vous voyez tous les voyageurs du dossier, mais l'identité des clients des autres agences est masquée et vous ne modifiez que les vôtres.
         </p>
       )}
     </div>
+  );
+}
+
+function InfoPill({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      {icon}
+      <span>{children}</span>
+    </span>
   );
 }
 

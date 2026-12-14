@@ -5,11 +5,10 @@ import type { Actor } from "@/lib/auth/session";
 import { ThemeToggle } from "./theme-toggle";
 import { NavLinks } from "./nav-links";
 
-const ROLE_LABEL = { superadmin: "Super-admin", admin: "Administrateur", user: "Utilisateur" } as const;
-
 export function NavBar({ actor }: { actor: Actor }) {
   const links = [{ href: "/", label: "Dossiers" }];
   if (actor.isSuperadmin) links.push({ href: "/admin/agencies", label: "Agences" });
+  if (!actor.isSuperadmin && actor.role === "admin") links.push({ href: "/agency", label: "Mon agence" });
   if (actor.isSuperadmin || actor.role === "admin") links.push({ href: "/admin/users", label: "Utilisateurs" });
   const color = actor.agencyColor ? `#${actor.agencyColor}` : "var(--accent)";
   return (
@@ -30,8 +29,7 @@ export function NavBar({ actor }: { actor: Actor }) {
               <span className="block text-sm font-medium">{actor.name}</span>
               <span className="flex items-center justify-end gap-1.5 text-xs text-muted">
                 {actor.agencyShortName && <span className="size-2 rounded-full" style={{ background: color }} />}
-                {actor.agencyName ?? "TourLink"} · {ROLE_LABEL[actor.role]}
-                {actor.isMaster && !actor.isSuperadmin && " · master"}
+                {actor.agencyName ?? "Super-administrateur"}
               </span>
             </span>
           </Link>

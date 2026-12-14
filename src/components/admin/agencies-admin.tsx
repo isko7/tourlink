@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Building, Pencil, Plus } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
+import { Building, Pencil, Plus, Trash } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
 import { Modal } from "@/components/ui/modal";
-import { saveAgency, type AdminResult } from "@/lib/actions/admin";
+import { deleteAgency, saveAgency, type AdminResult } from "@/lib/actions/admin";
 
 interface AgencyRow {
   id: string;
@@ -23,12 +23,14 @@ interface AgencyRow {
 
 export function AgenciesAdmin({ agencies }: { agencies: AgencyRow[] }) {
   const [editing, setEditing] = useState<{ a: AgencyRow | null } | null>(null);
+  const [msg, setMsg] = useState<AdminResult>(undefined);
+  const [pending, start] = useTransition();
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Agences</h1>
         <p className="mt-1 text-sm text-muted">
-          Les agences <strong>master</strong> créent les dossiers et voient tous les clients. Les autres chargent leurs listes et ne voient que leurs clients.
+          Les agences <strong>master</strong> peuvent créer des dossiers et gèrent ceux qu'elles ont créés. Cette mention n'est visible que par vous.
         </p>
       </div>
       <Card>
@@ -40,6 +42,8 @@ export function AgenciesAdmin({ agencies }: { agencies: AgencyRow[] }) {
             </Button>
           }
         />
+        {msg?.error && <div className="px-5 pt-3"><Alert tone="danger">{msg.error}</Alert></div>}
+        {msg?.ok && <div className="px-5 pt-3"><Alert tone="success">{msg.ok}</Alert></div>}
         {agencies.length === 0 ? (
           <Empty icon={<Building className="size-8" />} title="Aucune agence" />
         ) : (
@@ -70,9 +74,25 @@ export function AgenciesAdmin({ agencies }: { agencies: AgencyRow[] }) {
                   <td className="px-3 py-2.5 text-xs">{a.defaultDeparture ?? "—"}</td>
                   <td className="px-3 py-2.5 tabular-nums">{a.users}</td>
                   <td className="px-3 py-2.5">
-                    <Button size="sm" variant="ghost" onClick={() => setEditing({ a })} aria-label="Modifier">
-                      <Pencil className="size-3.5" />
-                    </Button>
+                    <span className="inline-flex gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setEditing({ a })} aria-label="Modifier">
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label="Supprimer"
+                        disabled={pending}
+                        onClick={() =>
+                          start(async () => {
+                            if (!confirm(`Supprimer définitivement l'agence ${a.name} et ses ${a.users} utilisateur(s) ?`)) return;
+                            setMsg(await deleteAgency(a.id));
+                          })
+                        }
+                      >
+                        <Trash className="size-3.5" />
+                      </Button>
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -113,7 +133,7 @@ function AgencyModal({ agency, onClose }: { agency: AgencyRow | null; onClose: (
         <div className="flex flex-col justify-end gap-2 pb-1 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="isMaster" defaultChecked={agency?.isMaster} className="accent-[var(--accent)]" />
-            Agence master (crée les dossiers)
+            Agence master : permettre la création de dossiers
           </label>
           {agency && (
             <label className="flex items-center gap-2">

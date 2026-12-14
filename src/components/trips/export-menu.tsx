@@ -34,7 +34,7 @@ export function ExportMenu({ items, label = "Exporter", size = "md", variant = "
         <Download className="size-4" /> {label} <ChevronDown className="size-3.5 opacity-60" />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 min-w-60 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl">
+        <div className="absolute right-0 z-20 mt-1 max-h-[70vh] min-w-60 overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-xl">
           {items.map((i) => (
             <a
               key={i.href}

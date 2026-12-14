@@ -23,6 +23,7 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
   const [pending, start] = useTransition();
   const byId = useMemo(() => new Map(data.travelers.map((t) => [t.id, t])), [data.travelers]);
   const agencyById = useMemo(() => new Map(data.agencies.map((a) => [a.id, a])), [data.agencies]);
+  const agencyOrder = useMemo(() => new Map(data.agencies.map((a, i) => [a.id, i])), [data.agencies]);
 
   return (
     <div className="space-y-4">
@@ -62,7 +63,9 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.excursions.map((e) => {
-          const people = e.travelerIds.map((id) => byId.get(id)).filter(Boolean) as WorkspaceData["travelers"];
+          const people = (e.travelerIds.map((id) => byId.get(id)).filter(Boolean) as WorkspaceData["travelers"]).sort(
+            (a, b) => (agencyOrder.get(a.agencyId) ?? 99) - (agencyOrder.get(b.agencyId) ?? 99) || a.position - b.position,
+          );
           const full = e.capacity != null && e.totalRegistered >= e.capacity;
           return (
             <Card key={e.id} className="flex flex-col">
@@ -87,14 +90,14 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
               {e.description && <p className="px-5 pt-2 text-sm text-muted">{e.description}</p>}
               <div className="flex-1 px-5 py-3">
                 {people.length === 0 ? (
-                  <p className="text-sm text-muted">{data.me.manages ? "Aucun inscrit." : "Aucun de vos clients n'est inscrit."}</p>
+                  <p className="text-sm text-muted">Aucun inscrit.</p>
                 ) : (
                   <ul className="flex flex-wrap gap-1.5">
                     {people.map((t) => {
                       const a = agencyById.get(t.agencyId);
                       return (
                         <li key={t.id} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-xs">
-                          {a && data.me.manages && <AgencyChip name="" color={a.color} />}
+                          {a && <AgencyChip name="" color={a.color} />}
                           {travelerName(t)}
                         </li>
                       );
@@ -217,11 +220,14 @@ function ExcursionModal({ data, excursion, onClose }: { data: WorkspaceData; exc
 }
 
 function RegistrationModal({ data, excursion, onClose }: { data: WorkspaceData; excursion: Exc; onClose: () => void }) {
-  const [selected, setSelected] = useState(new Set(excursion.travelerIds));
+  const editable = new Set(data.travelers.filter((t) => data.me.manages || t.agencyId === data.me.agencyId).map((t) => t.id));
+  const [selected, setSelected] = useState(new Set(excursion.travelerIds.filter((id) => editable.has(id))));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const agencyById = new Map(data.agencies.map((a) => [a.id, a]));
+  // Only the agencies the user may sign up: all of them for the trip's manager, otherwise their own.
   const groups = data.agencies
+    .filter((a) => data.me.manages || a.id === data.me.agencyId)
     .map((a) => ({ agency: a, people: data.travelers.filter((t) => t.agencyId === a.id) }))
     .filter((g) => g.people.length);
   const toggle = (id: string) =>
