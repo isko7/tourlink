@@ -37,6 +37,7 @@ export function HistoryTab({ data }: { data: WorkspaceData }) {
                       <Sparkles className="size-3" /> IA
                     </span>
                   )}
+                  {i.method === "ocr" && <span className="text-xs text-muted">OCR</span>}
                 </div>
                 <div className="mt-0.5 text-xs text-muted">
                   {i.agencyName}

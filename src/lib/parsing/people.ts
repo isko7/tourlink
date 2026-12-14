@@ -9,7 +9,8 @@ import {
 } from "./normalize";
 import { emptyPerson, type ParsedPerson, type RoomTypeCode } from "./types";
 
-const CIV_RE = new RegExp(`(?:^|[\\s,;:+&|/(\\-])(${CIVILITY_PATTERN})(?=[\\s|]|$)`, "g");
+// Civilité précédée d'un début de texte ou de n'importe quel signe (bords de tableau lus par l'OCR : « [Mme »).
+const CIV_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${CIVILITY_PATTERN})(?=[\\s|]|$)`, "gu");
 const TL_RE = /\(?\s*\b(tour[\s-]*leader|accompagnat(?:eur|rice)|guide accompagnateur|TL)\b\s*\)?/i;
 const DEPARTURE_RE = /\bd[ée]part\s*(?:de|:)?\s*:?\s*([A-ZÀ-Ü][A-Za-zÀ-ÿ' -]{1,40}?)(?=\s*(?:[|,;)]|$|\s{2,}|\s+(?:et|avec)\s))/i;
 

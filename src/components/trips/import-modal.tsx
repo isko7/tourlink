@@ -237,6 +237,8 @@ export function ImportModal({
                 <>
                   <Sparkles className="size-3.5" /> Lu par l'IA
                 </>
+              ) : analysis.result.method === "ocr" ? (
+                "Lu par OCR (document scanné)"
               ) : (
                 "Lu par le lecteur intégré"
               )}
@@ -409,7 +411,7 @@ export function ImportModal({
                 <span className="font-medium text-accent">Choisissez un fichier</span> ou déposez-le ici
               </span>
             )}
-            <span className="text-xs text-muted">Word, Excel, CSV, PDF{data.aiAvailable ? ", scan ou photo" : ""} · 4 Mo max.</span>
+            <span className="text-xs text-muted">Word, Excel, CSV, PDF, scan ou photo · 4 Mo max.</span>
             <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
 
@@ -495,7 +497,7 @@ export function ImportModal({
                   <Sparkles className="size-3.5" /> Forcer la lecture par l'IA
                 </span>
                 <span className="block text-xs text-muted">
-                  Utilisée automatiquement pour les scans, photos et mises en page non reconnues.
+                  Sinon, les scans et photos sont lus par OCR (gratuit) ; l'IA n'intervient qu'en dernier recours.
                 </span>
               </span>
             </label>

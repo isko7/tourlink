@@ -284,6 +284,9 @@ export function splitDocField(raw: string | null | undefined): { type: "P" | "I"
   if (!s) return { type: null, number: null };
   const m = s.match(/^(P|PP|PPT|PASS(?:EPORT)?|I|ID|CI|CNI)\s*[:\-]?\s+([A-Z0-9][A-Z0-9 ]{4,})$/i);
   if (m) return { type: normDocType(m[1]), number: m[2].replace(/\s+/g, "").toUpperCase() };
+  // Passeport français (2 chiffres, 2 lettres, 5 chiffres) collé à la lettre du type : « P19IA21212 »
+  const fr = s.replace(/\s+/g, "").match(/^([PI])(\d{2}[A-Z]{2}\d{5})$/i);
+  if (fr) return { type: normDocType(fr[1]), number: fr[2].toUpperCase() };
   return { type: null, number: s.replace(/\s+/g, "").toUpperCase() };
 }
 

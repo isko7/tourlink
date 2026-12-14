@@ -36,7 +36,7 @@ const BodySchema = z.object({
   removeMissing: z.boolean(),
   excluded: z.array(z.number().int().nonnegative()).max(5000),
   people: z.array(PersonSchema).max(5000),
-  file: z.object({ name: z.string().max(255), size: z.number().int().nonnegative(), method: z.enum(["parser", "ai", "manual"]) }),
+  file: z.object({ name: z.string().max(255), size: z.number().int().nonnegative(), method: z.enum(["parser", "ocr", "ai", "manual"]) }),
   warnings: z.array(z.string().max(500)).max(200),
 });
 

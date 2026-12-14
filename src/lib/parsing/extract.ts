@@ -209,43 +209,67 @@ async function extractPdf(buf: Buffer): Promise<ExtractedDoc> {
       if (!it.str || !it.str.trim()) continue;
       items.push({ x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.height) || 8, text: it.str });
     }
-    // Regroupement en lignes (coordonnées PDF : y croît vers le haut).
-    items.sort((a, b) => b.y - a.y || a.x - b.x);
-    const pageLines: (PdfLine & { h: number })[] = [];
-    for (const it of items) {
-      const line = pageLines.find((l) => Math.abs(l.y - it.y) <= Math.max(1.5, Math.min(l.h, it.h) * 0.3));
-      if (line) line.items.push(it);
-      else pageLines.push({ page: p, y: it.y, h: it.h, items: [it] });
-    }
-    pageLines.sort((a, b) => b.y - a.y);
-    for (const l of pageLines) {
-      l.items.sort((a, b) => a.x - b.x);
-      lines.push({ page: l.page, y: l.y, items: l.items.map(({ x, y, w, text }) => ({ x, y, w, text })) });
-    }
+    lines.push(...groupLines(p, items));
     page.cleanup();
   }
   await pdf.cleanup();
 
+  return docFromLines("pdf", lines);
+}
+
+/** Construit un document à partir de lignes positionnées (PDF natif ou mots reconnus par OCR). */
+export function docFromLines(format: ExtractedDoc["format"], lines: PdfLine[]): ExtractedDoc {
   const rows: DocRow[] = lines.map((l) => ({ cells: pdfLineCells(l), source: "pdf" }));
-  return fromRows("pdf", rows, [], lines);
+  return fromRows(format, rows, [], lines);
+}
+
+/**
+ * Regroupe des fragments de texte positionnés en lignes (y croît vers le haut, comme en PDF).
+ * `tolerance` : écart vertical admis, en proportion de la hauteur du texte.
+ */
+export function groupLines(page: number, items: (PdfItem & { h: number })[], tolerance = 0.3): PdfLine[] {
+  const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
+  const pageLines: (PdfLine & { h: number })[] = [];
+  for (const it of sorted) {
+    const line = pageLines.find((l) => Math.abs(l.y - it.y) <= Math.max(1.5, Math.min(l.h, it.h) * tolerance));
+    if (line) line.items.push(it);
+    else pageLines.push({ page, y: it.y, h: it.h, items: [it] });
+  }
+  return pageLines
+    .sort((a, b) => b.y - a.y)
+    .map((l) => ({
+      page: l.page,
+      y: l.y,
+      items: l.items.sort((a, b) => a.x - b.x).map(({ x, y, w, text, whole }) => ({ x, y, w, text, ...(whole ? { whole } : {}) })),
+    }));
 }
 
 /** Découpe une ligne PDF en blocs séparés par un espace horizontal significatif. */
 export function pdfLineCells(line: PdfLine): string[] {
-  const cells: string[] = [];
+  return pdfLineSegments(line).map((s) => s.text);
+}
+
+/** Comme pdfLineCells, avec la position de départ de chaque bloc. */
+export function pdfLineSegments(line: PdfLine): { x: number; text: string }[] {
+  const out: { x: number; text: string }[] = [];
   let cur = "";
+  let start = 0;
   let end = -Infinity;
+  let prevWhole = false;
   for (const it of line.items) {
     const charW = it.text.length ? it.w / it.text.length : 4;
     const gap = it.x - end;
-    if (cur && gap > Math.max(8, charW * 2.2)) {
-      cells.push(cur);
+    if (cur && (it.whole || prevWhole || gap > Math.max(6, charW * 1.5))) {
+      out.push({ x: start, text: cur });
       cur = it.text;
+      start = it.x;
     } else {
+      if (!cur) start = it.x;
       cur += cur && gap > 0.8 && !cur.endsWith(" ") && !it.text.startsWith(" ") ? " " + it.text : it.text;
     }
     end = it.x + it.w;
+    prevWhole = Boolean(it.whole);
   }
-  if (cur) cells.push(cur);
-  return cells.map((c) => cleanSpaces(c)).filter(Boolean);
+  if (cur) out.push({ x: start, text: cur });
+  return out.map((s) => ({ x: s.x, text: cleanSpaces(s.text) })).filter((s) => s.text);
 }

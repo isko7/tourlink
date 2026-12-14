@@ -16,6 +16,8 @@ export interface PdfItem {
   y: number;
   w: number;
   text: string;
+  /** Bloc déjà complet (expression reconnue par l'OCR) : jamais fusionné avec ses voisins. */
+  whole?: boolean;
 }
 
 export interface PdfLine {
@@ -61,7 +63,7 @@ export interface ParsedPerson {
 
 export interface ParseResult {
   kind: ImportKindCode;
-  method: "parser" | "ai";
+  method: "parser" | "ocr" | "ai";
   people: ParsedPerson[];
   warnings: string[];
   meta: {

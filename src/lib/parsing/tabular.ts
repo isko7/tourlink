@@ -10,11 +10,13 @@ import {
   normLabel,
   normNationality,
   normSaleStatus,
+  DATE_RE,
   splitDocField,
   splitFullName,
   upperName,
 } from "./normalize";
 import { detectRoomType, findPeopleInText } from "./people";
+import { pdfLineSegments } from "./extract";
 import { emptyPerson, type ParsedPerson, type PdfLine } from "./types";
 
 export type Field =
@@ -45,12 +47,12 @@ export type Field =
  * Un libellé est comparé après normalisation (minuscules, sans accents).
  */
 const HEADER_RULES: [Field, RegExp][] = [
-  ["maidenName", /^(nom\s*(de\s*)?(jf|jeune fille|naissance)|nom jf|maiden( name)?|nee|nom d'usage)$/],
+  ["maidenName", /^(nom\s*(de\s*)?(jf|jeune fille|naissance)|nom ?jf|maiden( name)?|nee|nom d'usage)$/],
   ["birthPlace", /^(lieu (de )?naissance|lieu nais+|ne a|place of birth|birth ?place|ville (de )?naissance)$/],
   ["birthDate", /^(date (de )?naissance|dt naiss?|date naiss?|ne le|naissance|dob|date of birth|birth ?date|ddn)$/],
   ["docIssuePlace", /^(lieu (d')?(emission|delivrance)|delivre a|lieu delivr\w*|a|issued at|place of issue)$/],
-  ["docIssueDate", /^(date (d')?(emission|delivrance)|dt pass|dt emission|delivre le|date delivr\w*|issue date|date of issue|emis le)$/],
-  ["docExpiryDate", /^(date (d')?expiration|dt exp|expiration|date exp\w*|expire le|expiry( date)?|date of expiry|validite|valable jusqu'au)$/],
+  ["docIssueDate", /^(date (d')?(emission|delivrance)|dt ?pass|dt emission|delivre le|date delivr\w*|issue date|date of issue|emis le)$/],
+  ["docExpiryDate", /^(date (d')?expiration|dt ?exp|expiration|date exp\w*|expire le|expiry( date)?|date of expiry|validite|valable jusqu'au)$/],
   ["passportNumber", /^(n° ?passeport|no ?passeport|num(ero)? (de )?passeport|passeport|passport( n(o|°|umber))?|n° ?pp|n° ?ppt)$/],
   ["idCardNumber", /^(n° ?cni|no ?cni|num(ero)? (de )?cni|cni|carte d'identite|n° carte)$/],
   ["docType", /^(id\/pass|type (de )?(piece|document|doc)|type piece|doc type|document type|piece|type id)$/],
@@ -68,10 +70,55 @@ const HEADER_RULES: [Field, RegExp][] = [
   ["tourLeader", /^(tl|tour leader|accompagnateur)$/],
 ];
 
+/** Libellés de référence pour reconnaître un en-tête mal orthographié (OCR : « EXPIRATON », « NATIONAUTÉ »). */
+const FUZZY_LABELS: [Field, string][] = [
+  ["maidenName", "nom de jeune fille"],
+  ["birthPlace", "lieu de naissance"],
+  ["birthDate", "date de naissance"],
+  ["birthDate", "naissance"],
+  ["docIssueDate", "date d'emission"],
+  ["docIssueDate", "date de delivrance"],
+  ["docIssueDate", "delivre le"],
+  ["docExpiryDate", "date d'expiration"],
+  ["docExpiryDate", "expiration"],
+  ["passportNumber", "n° passeport"],
+  ["passportNumber", "passeport"],
+  ["docNumber", "piece d'identite"],
+  ["nationality", "nationalite"],
+  ["firstName", "prenom"],
+  ["civility", "civilite"],
+  ["gender", "sexe"],
+  ["fullName", "nom des participants"],
+];
+
+function levenshtein(a: string, b: string): number {
+  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
+
 export function headerField(label: string): Field | null {
   const k = normLabel(label).replace(/\s*:\s*$/, "");
   if (!k || k.length > 40) return null;
   for (const [field, re] of HEADER_RULES) if (re.test(k)) return field;
+  if (/^piece\b/.test(k)) return "docNumber";
+  // Tolérance aux fautes de lecture (OCR) : au moins 80 % de caractères identiques.
+  if (k.length >= 5) {
+    let best: [Field, number] | null = null;
+    for (const [field, ref] of FUZZY_LABELS) {
+      const score = 1 - levenshtein(k, ref) / Math.max(k.length, ref.length);
+      if (score >= 0.8 && (!best || score > best[1])) best = [field, score];
+    }
+    if (best) return best[0];
+  }
   return null;
 }
 
@@ -103,6 +150,22 @@ export function findHeader(table: string[][], maxRows = 25): HeaderMatch | null 
 }
 
 /** Convertit une ligne de tableau en voyageur à partir de la correspondance des colonnes. */
+const TO_DIGIT: Record<string, string> = { O: "0", Q: "0", D: "0", I: "1", L: "1", Z: "2", S: "5", B: "8", G: "6" };
+const TO_LETTER: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "8": "B", "6": "G" };
+
+/**
+ * Passeport français : 2 chiffres, 2 lettres, 5 chiffres (ex. 19IA21212).
+ * Corrige les confusions typiques de l'OCR (Z/2, O/0, S/5…) quand le résultat respecte ce format.
+ */
+export function fixFrenchPassport(num: string): string {
+  if (num.length !== 9 || /^\d{2}[A-Z]{2}\d{5}$/.test(num)) return num;
+  const fixed = num
+    .split("")
+    .map((ch, i) => (i < 2 || i > 3 ? TO_DIGIT[ch] ?? ch : TO_LETTER[ch] ?? ch))
+    .join("");
+  return /^\d{2}[A-Z]{2}\d{5}$/.test(fixed) ? fixed : num;
+}
+
 export function rowToPerson(cells: string[], columns: Map<number, Field>, warnings: string[]): ParsedPerson | null {
   const v: Partial<Record<Field, string>> = {};
   for (const [c, f] of columns) {
@@ -120,8 +183,8 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
     p.lastName = v.lastName ?? "";
     p.firstName = v.firstName ?? "";
   }
-  p.lastName = upperName(p.lastName.replace(/\*+/g, ""));
-  p.firstName = upperName(p.firstName.replace(/\*+/g, ""));
+  p.lastName = upperName(p.lastName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
+  p.firstName = upperName(p.firstName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
   // Ignorer les lignes de totaux, sous-titres et légendes (« 1 RICHOU + 6 SIMPLON »)
   if (/^(total|sous[- ]total|soit)\b/i.test(p.lastName) || /\d/.test(p.lastName)) return null;
   if (cells.some((c) => /\b(tour[\s-]*leader|accompagnat(eur|rice))\b/i.test(c ?? ""))) p.isTourLeader = true;
@@ -159,6 +222,12 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
     p.docNumber = v.idCardNumber.replace(/\s+/g, "").toUpperCase();
   }
   if (v.docNumber) {
+    // Colonne « délivré le » non reconnue : la date atterrit à côté du numéro.
+    const date = v.docNumber.match(DATE_RE);
+    if (date) {
+      v.docIssueDate ??= date[0];
+      v.docNumber = cleanSpaces(v.docNumber.replace(DATE_RE, " ").replace(/\|/g, " "));
+    }
     const d = splitDocField(v.docNumber);
     p.docNumber = d.number;
     p.docType = d.type ?? p.docType;
@@ -172,6 +241,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
       p.docType = normDocType(v.docType) ?? p.docType;
     }
   }
+  if (p.docNumber) p.docNumber = fixFrenchPassport(p.docNumber);
   if (p.docNumber && !p.docType) p.docType = "P";
   p.docIssueDate = normDate(v.docIssueDate, "document");
   p.docExpiryDate = normDate(v.docExpiryDate, "document");
@@ -226,23 +296,58 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
   for (let i = 0; i < lines.length; i++) {
     const page = lines[i].page;
     // Bande de lignes proches verticalement (≤ 14 pt) : en-têtes multi-lignes.
-    const band = lines.filter((l) => l.page === page && l.y <= lines[i].y && lines[i].y - l.y <= 14);
-    const items = band.flatMap((l) => l.items).sort((a, b) => a.x - b.x);
-    const groups: Col[] = [];
-    for (const it of items) {
-      const g = groups.find((c) => Math.abs(c.x - it.x) < 6);
-      if (g) g.label += " " + it.text;
-      else groups.push({ x: it.x, label: it.text });
+    // Une ligne avec une date ou une civilité est une ligne de données, pas la suite de l'en-tête.
+    const isData = (l: PdfLine) => {
+      const t = l.items.map((it) => it.text).join(" ");
+      return DATE_RE.test(t) || findPeopleInText(t).length > 0;
+    };
+    if (isData(lines[i])) continue;
+    const band = [lines[i]];
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j];
+      if (l.page !== page || lines[i].y - l.y > 14 || isData(l)) break;
+      band.push(l);
     }
-    // Les libellés empilés sont lus de haut en bas (« DATE DE » + « NAISSANCE »).
+    // Les mots d'un même libellé sont d'abord réunis (« DATE » + « DE »), puis les libellés
+    // empilés sont lus de haut en bas (« DATE DE » + « NAISSANCE »).
+    const segments = band.flatMap((l) => pdfLineSegments(l)).sort((a, b) => a.x - b.x);
+    const groups: Col[] = [];
+    for (const seg of segments) {
+      const g = groups.find((c) => Math.abs(c.x - seg.x) < 8);
+      if (g) g.label += " " + seg.text;
+      else groups.push({ x: seg.x, label: seg.text });
+    }
+    groups.sort((a, b) => a.x - b.x);
     const fields = new Set(groups.map((g) => headerField(g.label)).filter(Boolean));
-    if (fields.size >= 3 && (fields.has("lastName") || fields.has("fullName"))) {
+    const hasName = fields.has("lastName") || fields.has("fullName");
+    // En-tête de la colonne nom illisible (OCR) : la première colonne non reconnue est prise pour le nom.
+    const unnamedFirst = !hasName && groups.length > 0 && headerField(groups[0].label) == null;
+    if (fields.size >= 3 && (hasName || unnamedFirst)) {
+      if (unnamedFirst) groups[0].label = "NOM";
       headerIdx = lines.indexOf(band[band.length - 1]);
       cols = groups;
       break;
     }
   }
   if (headerIdx < 0) return null;
+
+  // Colonnes sans en-tête lisible (fréquent en OCR) : déduites de l'alignement des données.
+  const dataLines: PdfLine[] = [];
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    if (/^(total|sous-total)\b/i.test(lines[i].items[0]?.text ?? "")) break;
+    dataLines.push(lines[i]);
+  }
+  const clusters: { x: number; n: number }[] = [];
+  for (const x of dataLines.flatMap((l) => pdfLineSegments(l).map((seg) => seg.x)).sort((a, b) => a - b)) {
+    const c = clusters.find((k) => Math.abs(k.x - x) < 10);
+    if (c) c.n++;
+    else clusters.push({ x, n: 1 });
+  }
+  const minRows = Math.max(1, Math.ceil(dataLines.length * 0.3));
+  for (const c of clusters) {
+    if (c.n >= minRows && !cols.some((col) => Math.abs(col.x - c.x) < 20)) cols.push({ x: c.x, label: "" });
+  }
+  cols.sort((a, b) => a.x - b.x);
 
   const header = cols.map((c) => c.label);
   const fields = header.map((h) => headerField(h));
@@ -289,5 +394,32 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
     lastPage = l.page;
   }
   if (cur) out.push(cur);
+  labelUnknownColumns(out);
   return out;
+}
+
+const DOC_NUMBER_RE = /^(?=.*\d)[A-Z0-9]{6,14}$/;
+const DATE_ONLY_RE = /^\(?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\)?["'’.]?$/;
+
+/** Donne un en-tête aux colonnes qui n'en ont pas, d'après leur contenu (dates, n° de pièce, sexe). */
+function labelUnknownColumns(table: string[][]) {
+  const header = table[0];
+  const present = new Set(header.map((h) => (h ? headerField(h) : null)).filter(Boolean));
+  const missingDates = (["birthDate", "docIssueDate", "docExpiryDate"] as const).filter((f) => !present.has(f));
+  const DATE_LABEL = { birthDate: "DATE DE NAISSANCE", docIssueDate: "DATE D'EMISSION", docExpiryDate: "DATE D'EXPIRATION" };
+  header.forEach((h, c) => {
+    if (h) return;
+    const values = table.slice(1).map((r) => cleanSpaces(r[c])).filter(Boolean);
+    if (!values.length) return;
+    const share = (re: RegExp) => values.filter((v) => re.test(v.replace(/\s+/g, ""))).length / values.length;
+    if (share(DATE_ONLY_RE) >= 0.6 && missingDates.length) {
+      header[c] = DATE_LABEL[missingDates.shift()!];
+    } else if (share(DOC_NUMBER_RE) >= 0.6 && !present.has("docNumber") && !present.has("passportNumber")) {
+      header[c] = "NUMERO ID";
+      present.add("docNumber");
+    } else if (share(/^[HFM]$/i) >= 0.6 && !present.has("gender")) {
+      header[c] = "SEXE";
+      present.add("gender");
+    }
+  });
 }

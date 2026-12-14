@@ -37,13 +37,14 @@ Plateforme commune à plusieurs agences de voyages : chaque agence charge **sa**
 - **Lecture des fichiers** (`src/lib/parsing`) :
   1. *Extraction* : Word (XML du .docx, tableaux et paragraphes dans l'ordre), Excel (`exceljs`), CSV (UTF-8 ou Windows-1252, séparateur détecté), PDF (`pdf.js` avec positions : lignes et colonnes reconstruites, cellules sur plusieurs lignes).
   2. *Heuristiques* : sections Single / Double / Twin, une ligne = une chambre, civilités, séparateurs (« , », « et », « avec », « + », « | »), dates de naissance sur la ligne suivante, totaux annoncés pour contrôle, reconnaissance des en-têtes de colonnes (une centaine de synonymes : « DT NAISS », « N° CNI OU PPT », « Nom JF »…).
-  3. *Lecture IA* (optionnelle, Claude) : PDF scannés, photos et mises en page non reconnues. Utilisée automatiquement si les lecteurs intégrés ne trouvent personne ou pas le nombre annoncé, ou à la demande.
-  4. *Aperçu modifiable* avant écriture : nouveaux, mises à jour, suppressions, alertes (ex. genre incohérent avec la civilité).
+  3. *OCR gratuit* pour les PDF scannés et les photos : Tesseract (WebAssembly, modèle français embarqué, aucun service externe). Pages rendues à 180 dpi, photos débruitées ; les mots reconnus repassent par les mêmes lecteurs que le texte d'un PDF natif. Tolérant aux erreurs de lecture : en-têtes mal orthographiés, colonnes dont l'en-tête a disparu (déduites de leur contenu : dates, n° de pièce, sexe), confusions courantes dans les n° de passeport français (Z/2, O/0…). Environ 1 à 2 s par page.
+  4. *Lecture IA* (facultative, Claude) : dernier recours si une clé est configurée et que les étapes précédentes n'ont pas trouvé tout le monde, ou à la demande.
+  5. *Aperçu modifiable* avant écriture : nouveaux, mises à jour, suppressions, alertes (ex. genre incohérent avec la civilité).
 - **Rapprochement** (`src/lib/import/plan.ts`) : nom + prénom normalisés (accents, tirets, ordre des mots), puis nom partiel avec candidat unique, puis nom + date de naissance. Transaction unique et verrou par dossier à l'écriture.
 - **Exports** (`src/lib/export`) : un modèle commun, puis `docx` (Word), `pdfmake` (PDF, polices standard : quelques millisecondes), `exceljs` (Excel).
 - **Authentification** : sessions en base (jeton aléatoire, seul son SHA-256 est stocké), cookie `httpOnly`, mots de passe `bcrypt`. Contrôle des droits à chaque page, action et route.
 
-Sur les fichiers d'exemple fournis (4 rooming lists, 4 APIS, 1 excursion, 4 formats différents), les 9 fichiers sont lus sans IA, chacun en 15 à 350 ms, et les documents fusionnés produits correspondent aux modèles attendus.
+Sur les fichiers d'exemple fournis (4 rooming lists, 4 APIS, 1 excursion, 4 formats différents), les 9 fichiers sont lus sans IA, chacun en 15 à 350 ms, et les documents fusionnés produits correspondent aux modèles attendus (APIS fusionné identique case par case au modèle). Les mêmes documents scannés en image sont relus par l'OCR en 1 à 2 s par page, avec le même résultat.
 
 ## Démarrage
 
@@ -67,7 +68,7 @@ npm run dev                         # http://localhost:3000
 | `DATABASE_URL` | Connexion PostgreSQL. |
 | `DATABASE_POOL_SIZE` | Taille du pool (défaut 10). |
 | `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` | Compte super-admin créé par `db:seed`. |
-| `ANTHROPIC_API_KEY` | Active la lecture IA (scans, photos, formats inconnus). Facultatif. |
+| `ANTHROPIC_API_KEY` | Active la lecture IA en dernier recours. Facultatif : les scans et photos sont déjà lus par l'OCR gratuit. |
 | `ANTHROPIC_MODEL` | Modèle utilisé pour la lecture IA (défaut `claude-opus-5-5`). |
 | `MAX_UPLOAD_MB` | Taille maximale d'un fichier importé (défaut 4, imposé par Vercel). |
 
@@ -135,6 +136,6 @@ Dans la plupart des cas, rien à faire : les en-têtes de colonnes et les mises 
 ## Limites connues
 
 - Les anciens formats binaires `.doc` et `.xls` ne sont pas lus : enregistrez-les en `.docx` / `.xlsx` (ou PDF).
-- Sans clé `ANTHROPIC_API_KEY`, les PDF scannés et les photos ne peuvent pas être lus.
+- OCR : l'écriture manuscrite n'est pas lue ; les photos doivent être nettes et à peu près droites (un scan à 300 dpi donne les meilleurs résultats). Les valeurs lues par OCR sont à vérifier dans l'aperçu.
 - Les fichiers d'origine ne sont pas conservés : seules les données extraites et l'historique des imports sont stockés.
 - Fichiers limités à 4 Mo par import (limite de Vercel).
