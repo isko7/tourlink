@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { excursionRegistrations, excursions, imports, rooms, travelers, trips } from "@/db/schema";
 import { matchKey } from "@/lib/parsing/normalize";
@@ -29,6 +29,7 @@ export async function loadExisting(tx: Tx | typeof db, scope: ImportScope): Prom
       maidenName: travelers.maidenName,
       birthDate: travelers.birthDate,
       isTourLeader: travelers.isTourLeader,
+      roomId: travelers.roomId,
     })
     .from(travelers)
     .where(
@@ -40,9 +41,9 @@ export async function loadExisting(tx: Tx | typeof db, scope: ImportScope): Prom
 }
 
 /** Preview: what the import will create, update, delete or unregister. */
-export async function previewImport(scope: ImportScope, people: ParsedPerson[], removeMissing: boolean, excluded: number[] = []) {
+export async function previewImport(scope: ImportScope, people: ParsedPerson[], excluded: number[] = []) {
   const existing = await loadExisting(db, scope);
-  const plan = planImport(existing, people, { kind: scope.kind, removeMissing, excluded: new Set(excluded) });
+  const plan = planImport(existing, people, { kind: scope.kind, excluded: new Set(excluded) });
   let unregistered = 0;
   if (scope.kind === "excursion" && scope.excursionId) {
     const regs = await registeredInScope(db, scope);
@@ -71,7 +72,6 @@ export interface CommitInput {
   people: ParsedPerson[];
   /** Indexes of rows unchecked in the preview. */
   excluded: number[];
-  removeMissing: boolean;
   defaults: ImportDefaults;
   /** Agency new travelers are attached to. */
   createAgencyId: string;
@@ -85,7 +85,6 @@ export interface CommitInput {
 export interface CommitStats {
   created: number;
   updated: number;
-  deleted: number;
   rooms: number;
   registered: number;
   unregistered: number;
@@ -104,16 +103,30 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
     const existing = await loadExisting(tx, scope);
     const plan: ImportPlan = planImport(existing, people, {
       kind: scope.kind,
-      removeMissing: input.removeMissing,
       excluded: new Set(input.excluded),
     });
-    const stats: CommitStats = { created: 0, updated: 0, deleted: 0, rooms: 0, registered: 0, unregistered: 0, skipped: 0 };
+    const stats: CommitStats = { created: 0, updated: 0, rooms: 0, registered: 0, unregistered: 0, skipped: 0 };
 
     // Rooming: the agency's room allocation is fully replaced.
     const roomIds = new Map<string, string>();
     if (scope.kind === "rooming") {
       if (!scope.agencyId) throw new Error("Une rooming list doit être rattachée à une agence.");
-      await tx.delete(rooms).where(and(eq(rooms.tripId, scope.tripId), eq(rooms.agencyId, scope.agencyId)));
+      // The agency's rooms are replaced by the file's, except rooms that only hold tour leaders
+      // missing from the file (tour leaders are usually entered by hand, not in agency lists).
+      const matched = new Set(plan.rows.map((r) => r.travelerId).filter(Boolean));
+      const keptTlRooms = existing
+        .filter((e) => e.isTourLeader && !matched.has(e.id) && e.roomId)
+        .map((e) => e.roomId!)
+        .filter((roomId) => existing.filter((o) => o.roomId === roomId).every((o) => o.isTourLeader && !matched.has(o.id)));
+      await tx
+        .delete(rooms)
+        .where(
+          and(
+            eq(rooms.tripId, scope.tripId),
+            eq(rooms.agencyId, scope.agencyId),
+            keptTlRooms.length ? notInArray(rooms.id, keptTlRooms) : sql`true`,
+          ),
+        );
       const refs: { ref: string; type: ParsedPerson["roomType"] }[] = [];
       for (const row of plan.rows) {
         const p = people[row.index];
@@ -229,10 +242,6 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
       stats.created = inserted.length;
     }
 
-    if (plan.deletions.length) {
-      await tx.delete(travelers).where(inArray(travelers.id, plan.deletions.map((d) => d.id)));
-      stats.deleted = plan.deletions.length;
-    }
 
     if (scope.kind === "excursion") {
       if (!scope.excursionId) throw new Error("Excursion non précisée.");

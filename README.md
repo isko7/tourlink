@@ -9,7 +9,7 @@ The user interface is in French (it is used by French agencies); the code and do
 | | |
 |---|---|
 | **Trips** | Created by *master* agencies: destination, reference, dates, number of seats (unlimited when empty: "X / ∞"), participating agencies, status. |
-| **Rooming list** | Per-agency import by drag & drop or file picker (the uploaded file replaces that agency's rooms); departure city chosen in the import dialog; manual room entry; sale status (confirmed / request / option); tour leader. |
+| **Rooming list** | Per-agency import by drag & drop or file picker (the uploaded file replaces that agency's rooms; travelers missing from the file are never deleted, they stay in the trip without a room, and a tour leader keeps their room); departure city chosen in the import dialog; manual room entry; sale status (confirmed / request / option); tour leader. |
 | **APIS** | Per-agency import, automatic matching with existing travelers (tolerant to case, accents, hyphens and word order), completeness and document validity checks (6 months after return). |
 | **Excursions** | Created by masters; each agency signs up its clients manually or by importing its list. |
 | **Merged exports** | Rooming list as **Word / PDF / Excel** (per-agency colors, legend, automatic departure column); APIS as **Excel / CSV / PDF**; excursions **one at a time or all at once** (one sheet or page per excursion). |
