@@ -6,6 +6,7 @@ import { loadTripFor, managesTrip, NotFoundError } from "@/lib/auth/permissions"
 import { requireActor } from "@/lib/auth/session";
 import { loadTripView } from "@/lib/data/trips";
 import { aiAvailable } from "@/lib/parsing/ai";
+import { purgeDateFor, retentionMonths } from "@/lib/retention";
 import { TripWorkspace } from "@/components/trips/workspace";
 import type { Tab } from "@/components/trips/types";
 
@@ -69,6 +70,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         totals: view.totals,
         imports: view.imports,
         aiAvailable: aiAvailable(),
+        retention: { purgeDate: purgeDateFor(trip.endDate), months: retentionMonths(), purgedAt: trip.identityPurgedAt },
       }}
     />
   );

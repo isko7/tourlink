@@ -31,7 +31,7 @@ export const importKind = pgEnum("import_kind", ["rooming", "apis", "excursion"]
 export const agencies = pgTable("agencies", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  /** Short label used in export legends (e.g. RICHOU). */
+  /** Short label used in export legends. */
   shortName: text("short_name").notNull(),
   /** "Master" agency: creates trips and sees every client. */
   isMaster: boolean("is_master").notNull().default(false),
@@ -91,6 +91,8 @@ export const trips = pgTable(
     maxPax: integer("max_pax"),
     status: tripStatus("status").notNull().default("open"),
     notes: text("notes"),
+    /** Last time travelers' identity details were wiped by the retention job (GDPR). */
+    identityPurgedAt: timestamp("identity_purged_at", { withTimezone: true }),
     createdByAgencyId: uuid("created_by_agency_id").references(() => agencies.id, { onDelete: "set null" }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -241,6 +243,21 @@ export const imports = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("imports_trip_idx").on(t.tripId, t.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Login throttling                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Failed sign-in attempts, keyed by email and by client IP, used to slow down password guessing. */
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("login_attempts_key_idx").on(t.key, t.createdAt)],
 );
 
 /* ------------------------------------------------------------------ */

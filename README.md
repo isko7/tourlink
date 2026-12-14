@@ -84,6 +84,8 @@ npm run dev                         # http://localhost:3000
 | `ANTHROPIC_API_KEY` | Enables AI reading as a last resort. Optional: scans and photos are already read by the free OCR. |
 | `ANTHROPIC_MODEL` | Model used for AI reading (default `claude-opus-5-5`). |
 | `MAX_UPLOAD_MB` | Max size of an imported file (default 4, imposed by Vercel). |
+| `DATA_RETENTION_MONTHS` | Months after a trip's return date before travelers' identity details are wiped (default 3). |
+| `CRON_SECRET` | Secret Vercel Cron sends to the daily retention job (`/api/cron/purge`). Required on Vercel. |
 
 ### Scripts
 
@@ -94,6 +96,7 @@ npm run dev                         # http://localhost:3000
 | `npm run typecheck` / `lint` | TypeScript and ESLint checks. |
 | `npm run db:generate` | Generates a migration after editing `src/db/schema.ts`. |
 | `npm run db:migrate` / `db:seed` / `db:studio` | Migrations, initial data, database browser. |
+| `npm run db:purge` | Runs the GDPR retention job by hand. |
 
 ## Deployment (Vercel) and dev / prod environments
 
@@ -112,7 +115,8 @@ One-time setup:
 3. **Settings → Environment Variables**:
    - `DATABASE_URL`: *pooled* URL of the production database, checked for **Production** only; URL of the dev branch, checked for **Preview**;
    - `ANTHROPIC_API_KEY` (and `ANTHROPIC_MODEL` if needed): Production and Preview;
-   - `MAX_UPLOAD_MB=4`.
+   - `MAX_UPLOAD_MB=4`;
+   - `CRON_SECRET`: a long random string (Production and Preview), required by the daily retention job.
 4. **Settings → Domains**: your domain on `main`, a subdomain (e.g. `dev.`) attached to the `dev` branch.
 5. Create the super admin of each database from your machine:
    `DATABASE_URL=<url> SEED_SUPERADMIN_EMAIL=... SEED_SUPERADMIN_PASSWORD=... npm run db:seed`
@@ -123,6 +127,15 @@ Vercel constraints handled:
 - requests capped at 4.5 MB: imports limited to 4 MB per file (explicit message above that);
 - the analysis route gets 300 s (AI reading of large documents);
 - `secure` session cookies in production (HTTPS provided by Vercel).
+
+## Personal data (GDPR)
+
+- Hosting in the EU (Neon in Frankfurt, Vercel functions in `fra1`); original files are never stored; OCR runs inside the app.
+- Other agencies' identity details are masked on the server (see Roles).
+- **Retention**: a daily Vercel Cron job (`vercel.json` → `/api/cron/purge`, protected by `CRON_SECRET`) wipes travelers' identity details (birth date and place, nationality, maiden name, identity document, notes) `DATA_RETENTION_MONTHS` months after the trip's return date. Names, rooms and excursion sign-ups are kept. The trip screen shows the planned or completed purge date.
+- **Sign-in throttling**: 5 failed attempts for one email, or 20 from one IP, within 15 minutes block further attempts for 15 minutes.
+- Passwords are hashed with bcrypt; sessions are random tokens stored as SHA-256 hashes.
+- AI reading (optional) sends the document to Anthropic: disclose it to agencies or leave it disabled.
 
 ## Project structure
 

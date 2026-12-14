@@ -15,6 +15,13 @@
       "when": 1797254998028,
       "tag": "0001_drop_show_departure",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797270464817,
+      "tag": "0002_retention_and_login_throttling",
+      "breakpoints": true
     }
   ]
 }

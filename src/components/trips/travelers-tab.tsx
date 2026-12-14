@@ -98,6 +98,11 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
           </>
         }
       />
+      <p className="border-b border-border bg-surface-2/40 px-5 py-2 text-xs text-muted">
+        {data.retention.purgedAt
+          ? `Données d'identité supprimées le ${frDate(data.retention.purgedAt.toISOString().slice(0, 10))} (RGPD, ${data.retention.months} mois après le retour). Celles ajoutées depuis seront supprimées à leur tour.`
+          : `Les données d'identité (naissance, nationalité, pièce d'identité…) seront supprimées automatiquement le ${frDate(data.retention.purgeDate)}, ${data.retention.months} mois après le retour (RGPD).`}
+      </p>
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
         <div className="relative min-w-56 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
