@@ -6,8 +6,9 @@ import * as schema from "./schema";
 const globalForDb = globalThis as unknown as { pg?: ReturnType<typeof postgres> };
 
 function client() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  // DATABASE_URL (Neon integration default) or POSTGRES_URL (Vercel Postgres naming)
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  if (!url) throw new Error("DATABASE_URL is not set (on Vercel, connect a Neon database in the Storage tab, then redeploy)");
   return postgres(url, {
     max: Number(process.env.DATABASE_POOL_SIZE ?? 10),
     // Compatible with external poolers (PgBouncer, Supabase, Neon) in transaction mode.

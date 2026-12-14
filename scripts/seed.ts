@@ -17,8 +17,8 @@ const DEMO_AGENCIES = [
 ];
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  if (!url) throw new Error("DATABASE_URL is not set (on Vercel, connect a Neon database in the Storage tab, then redeploy)");
   const client = postgres(url, { max: 1 });
   const db = drizzle(client, { schema });
 
