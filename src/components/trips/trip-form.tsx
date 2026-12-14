@@ -25,7 +25,7 @@ export function TripForm({
 }: {
   action: (state: ActionResult, form: FormData) => Promise<ActionResult>;
   initial?: TripFormValues;
-  /** À la création : agences proposées comme participantes. */
+  /** On creation: agencies offered as participants. */
   agencies?: { id: string; name: string; isMaster: boolean; mine: boolean }[];
   submitLabel: string;
   onDone?: () => void;

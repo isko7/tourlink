@@ -15,7 +15,7 @@ export interface WorkspaceData {
   trip: Pick<Trip, "id" | "name" | "reference" | "startDate" | "endDate" | "maxPax" | "status" | "showDeparture" | "notes">;
   me: { isMaster: boolean; agencyId: string | null; isSuperadmin: boolean };
   agencies: WorkspaceAgency[];
-  /** Agences actives non rattachées (proposées à l'ajout, master uniquement). */
+  /** Active agencies not yet linked (offered for adding, masters only). */
   otherAgencies: { id: string; name: string }[];
   travelers: Traveler[];
   rooms: Room[];

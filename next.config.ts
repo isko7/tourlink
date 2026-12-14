@@ -1,14 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // L'application est entièrement authentifiée et dynamique : on reste sur le
-  // modèle de rendu classique (pas de Cache Components).
+  // The app is fully authenticated and dynamic: stay on the classic rendering
+  // model (no Cache Components).
   cacheComponents: false,
-  // Bibliothèques lourdes chargées telles quelles par Node (pas de bundling) :
-  // pdfmake/pdfkit lisent leurs polices AFM sur le disque, unpdf embarque pdf.js.
+  // Heavy libraries loaded as-is by Node (not bundled): pdfmake/pdfkit read
+  // font data from disk, unpdf ships pdf.js.
   serverExternalPackages: ["pdfmake", "pdfkit", "unpdf", "exceljs", "tesseract.js", "@napi-rs/canvas"],
-  // OCR : le modèle français et les fichiers WebAssembly de Tesseract sont chargés à l'exécution,
-  // ils doivent être embarqués explicitement dans la fonction d'analyse des imports (Vercel).
+  // OCR: Tesseract's French model and WebAssembly files are loaded at runtime,
+  // so they must be explicitly traced into the import analysis function (Vercel).
   outputFileTracingIncludes: {
     "/api/trips/*/import/analyze": [
       "./node_modules/@tesseract.js-data/fra/4.0.0_best_int/**",

@@ -18,7 +18,7 @@ export function Badge({ tone = "neutral", className, ...props }: React.HTMLAttri
   );
 }
 
-/** Pastille d'agence : la couleur de l'agence n'apparaît qu'en petite touche. */
+/** Agency chip: the agency color only appears as a small dot. */
 export function AgencyChip({ name, color, className }: { name: string; color: string; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted", className)}>

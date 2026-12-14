@@ -6,7 +6,7 @@ const STANDARD_FONTS = new Set(["Helvetica", "Helvetica-Bold", "Helvetica-Obliqu
 
 type Content = Record<string, unknown> | string | Content[];
 
-/** pdfmake (police Helvetica standard : rien à embarquer, génération en quelques millisecondes). */
+/** pdfmake (standard Helvetica font: nothing to embed, generated in a few milliseconds). */
 async function render(docDefinition: Record<string, unknown>): Promise<Buffer> {
   const pdfmake = (await import("pdfmake")).default as unknown as {
     addFonts(f: unknown): void;
@@ -17,7 +17,7 @@ async function render(docDefinition: Record<string, unknown>): Promise<Buffer> {
   pdfmake.addFonts({
     Helvetica: { normal: "Helvetica", bold: "Helvetica-Bold", italics: "Helvetica-Oblique", bolditalics: "Helvetica-BoldOblique" },
   });
-  // Aucun accès disque ni réseau depuis un document, hormis les polices PDF standard.
+  // No disk or network access from a document, except the standard PDF fonts.
   pdfmake.setUrlAccessPolicy?.(() => false);
   pdfmake.setLocalAccessPolicy?.((path) => STANDARD_FONTS.has(path));
   return pdfmake.createPdf({ defaultStyle: { font: "Helvetica", fontSize: 10 }, ...docDefinition }).getBuffer();

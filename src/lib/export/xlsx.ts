@@ -19,7 +19,7 @@ const thin: Partial<Borders> = {
   right: { style: "thin", color: { argb: "FFBFBFBF" } },
 };
 
-/** Date ISO → vraie date Excel (affichée JJ/MM/AAAA). */
+/** ISO date → real Excel date (displayed DD/MM/YYYY). */
 function xlDate(iso: string | null): Date | null {
   if (!iso) return null;
   const [y, m, d] = iso.split("-").map(Number);
@@ -86,7 +86,7 @@ export function apisCsv(rows: ApisRow[]): Buffer {
         .join(";"),
     );
   }
-  // BOM UTF-8 : Excel ouvre correctement les accents.
+  // UTF-8 BOM so Excel opens accented characters correctly.
   return Buffer.from("﻿" + lines.join("\r\n") + "\r\n", "utf8");
 }
 

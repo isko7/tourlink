@@ -3,15 +3,15 @@ import { fixFrenchPassport, headerField, pdfTable, readTable } from "@/lib/parsi
 import { findPeopleInText } from "@/lib/parsing/people";
 import type { PdfLine } from "@/lib/parsing/types";
 
-/** Ligne positionnée : [x, texte, largeur] (largeur ≈ 5 pt par caractère). */
+/** Positioned line: [x, text] (width ≈ 5 pt per character). */
 const line = (y: number, ...items: [number, string][]): PdfLine => ({
   page: 1,
   y,
   items: items.map(([x, text]) => ({ x, y, w: text.length * 5, text, whole: true })),
 });
 
-describe("tolérance aux erreurs d'OCR", () => {
-  it("reconnaît des en-têtes mal orthographiés", () => {
+describe("OCR error tolerance", () => {
+  it("recognizes misspelled headers", () => {
     expect(headerField("EXPIRATON")).toBe("docExpiryDate");
     expect(headerField("NATIONAUTÉ")).toBe("nationality");
     expect(headerField("PIÈCE D'nentré")).toBe("docNumber");
@@ -19,17 +19,17 @@ describe("tolérance aux erreurs d'OCR", () => {
     expect(headerField("NANTES")).toBeNull();
   });
 
-  it("corrige les confusions dans un numéro de passeport français", () => {
+  it("fixes confusions in a French passport number", () => {
     expect(fixFrenchPassport("Z1EA89635")).toBe("21EA89635");
     expect(fixFrenchPassport("12AB3456O")).toBe("12AB34560");
-    expect(fixFrenchPassport("C01234567")).toBe("C01234567"); // autre format : inchangé
+    expect(fixFrenchPassport("C01234567")).toBe("C01234567"); // different format: unchanged
   });
 
-  it("lit une civilité précédée d'un bord de tableau", () => {
+  it("reads a title preceded by a table border", () => {
     expect(findPeopleInText("[Mme DUPONT ANNE")[0]).toMatchObject({ civility: "Mme", lastName: "DUPONT" });
   });
 
-  it("déduit les colonnes sans en-tête d'après leur contenu", () => {
+  it("infers header-less columns from their content", () => {
     const lines = [
       line(-100, [75, "Civ"], [107, "NOM"], [164, "PRENOM"], [225, "DT NAISS"], [272, "NATIONALITE"], [484, "DTPASS"]),
       line(-112, [75, "Mr"], [107, "MARTIN"], [164, "PAUL"], [225, "15/08/1946"], [272, "Française"], [364, "25EE78760"], [484, "08/07/2025"], [533, "07/07/2035"]),

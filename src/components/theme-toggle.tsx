@@ -12,12 +12,12 @@ function apply(mode: Mode) {
   document.documentElement.classList.toggle("dark", dark);
 }
 
-/** Bascule système → clair → sombre. Par défaut le thème suit celui du système. */
+/** Cycles system → light → dark. By default the theme follows the system. */
 export function ThemeToggle() {
   const [mode, setMode] = useState<Mode>("system");
   useEffect(() => {
     const saved = localStorage.getItem("theme");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture d'une préférence locale au montage
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads a local preference on mount
     if (saved === "light" || saved === "dark") setMode(saved);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {

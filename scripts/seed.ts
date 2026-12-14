@@ -1,7 +1,7 @@
 /**
- * Initialisation : crée le compte super-administrateur.
- *   npm run db:seed            → super-admin seul (SEED_SUPERADMIN_EMAIL / SEED_SUPERADMIN_PASSWORD)
- *   npm run db:seed -- --demo  → + agences et utilisateurs de démonstration
+ * Initial setup: creates the super admin account.
+ *   npm run db:seed            → super admin only (SEED_SUPERADMIN_EMAIL / SEED_SUPERADMIN_PASSWORD)
+ *   npm run db:seed -- --demo  → + demo agencies and users
  */
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
@@ -18,19 +18,19 @@ const DEMO_AGENCIES = [
 
 async function main() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL n'est pas défini");
+  if (!url) throw new Error("DATABASE_URL is not set");
   const client = postgres(url, { max: 1 });
   const db = drizzle(client, { schema });
 
   const email = (process.env.SEED_SUPERADMIN_EMAIL ?? "").trim().toLowerCase();
   const password = process.env.SEED_SUPERADMIN_PASSWORD ?? "";
-  if (!email || password.length < 10) throw new Error("Définissez SEED_SUPERADMIN_EMAIL et SEED_SUPERADMIN_PASSWORD (10 caractères min.).");
+  if (!email || password.length < 10) throw new Error("Set SEED_SUPERADMIN_EMAIL and SEED_SUPERADMIN_PASSWORD (at least 10 characters).");
 
   const existing = await db.query.users.findFirst({ where: eq(sql`lower(${schema.users.email})`, email) });
-  if (existing) console.log(`Super-admin déjà présent : ${email}`);
+  if (existing) console.log(`Super admin already exists: ${email}`);
   else {
     await db.insert(schema.users).values({ email, name: "Super administrateur", role: "superadmin", passwordHash: await bcrypt.hash(password, 12) });
-    console.log(`Super-admin créé : ${email}`);
+    console.log(`Super admin created: ${email}`);
   }
 
   if (process.argv.includes("--demo")) {
@@ -54,7 +54,7 @@ async function main() {
         }
       }
     }
-    console.log(`Agences de démonstration prêtes (comptes admin@<agence>.demo / agent@<agence>.demo, mot de passe : ${demoPassword}).`);
+    console.log(`Demo agencies ready (accounts admin@<agency>.demo / agent@<agency>.demo, password: ${demoPassword}).`);
   }
   await client.end();
 }

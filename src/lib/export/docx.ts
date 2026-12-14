@@ -51,7 +51,7 @@ function roomTable(lines: RoomingLine[], showDeparture: boolean) {
   });
 }
 
-/** Rooming list fusionnée au format Word (mise en page des listes « REPARTITION DES CHAMBRES »). */
+/** Merged rooming list as Word ("REPARTITION DES CHAMBRES" layout). */
 export async function roomingDocx(m: RoomingModel): Promise<Buffer> {
   const children: (Paragraph | Table)[] = [
     p(m.issuer, { bold: true, size: 24 }),

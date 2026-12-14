@@ -43,8 +43,8 @@ export type Field =
   | "tourLeader";
 
 /**
- * Synonymes d'en-têtes, testés dans l'ordre (les plus spécifiques d'abord).
- * Un libellé est comparé après normalisation (minuscules, sans accents).
+ * Header synonyms, tested in order (most specific first).
+ * Labels are compared after normalization (lowercase, no accents).
  */
 const HEADER_RULES: [Field, RegExp][] = [
   ["maidenName", /^(nom\s*(de\s*)?(jf|jeune fille|naissance)|nom ?jf|maiden( name)?|nee|nom d'usage)$/],
@@ -70,7 +70,7 @@ const HEADER_RULES: [Field, RegExp][] = [
   ["tourLeader", /^(tl|tour leader|accompagnateur)$/],
 ];
 
-/** Libellés de référence pour reconnaître un en-tête mal orthographié (OCR : « EXPIRATON », « NATIONAUTÉ »). */
+/** Reference labels used to recognize misspelled headers (OCR: "EXPIRATON", "NATIONAUTÉ"). */
 const FUZZY_LABELS: [Field, string][] = [
   ["maidenName", "nom de jeune fille"],
   ["birthPlace", "lieu de naissance"],
@@ -110,7 +110,7 @@ export function headerField(label: string): Field | null {
   if (!k || k.length > 40) return null;
   for (const [field, re] of HEADER_RULES) if (re.test(k)) return field;
   if (/^piece\b/.test(k)) return "docNumber";
-  // Tolérance aux fautes de lecture (OCR) : au moins 80 % de caractères identiques.
+  // Tolerance to reading errors (OCR): at least 80% identical characters.
   if (k.length >= 5) {
     let best: [Field, number] | null = null;
     for (const [field, ref] of FUZZY_LABELS) {
@@ -128,7 +128,7 @@ export interface HeaderMatch {
   score: number;
 }
 
-/** Cherche la ligne d'en-tête la plus probable dans les premières lignes d'un tableau. */
+/** Finds the most likely header row among the first rows of a table. */
 export function findHeader(table: string[][], maxRows = 25): HeaderMatch | null {
   let best: HeaderMatch | null = null;
   for (let r = 0; r < Math.min(table.length, maxRows); r++) {
@@ -149,13 +149,13 @@ export function findHeader(table: string[][], maxRows = 25): HeaderMatch | null 
   return best;
 }
 
-/** Convertit une ligne de tableau en voyageur à partir de la correspondance des colonnes. */
+/** Converts a table row into a traveler using the column mapping. */
 const TO_DIGIT: Record<string, string> = { O: "0", Q: "0", D: "0", I: "1", L: "1", Z: "2", S: "5", B: "8", G: "6" };
 const TO_LETTER: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "8": "B", "6": "G" };
 
 /**
- * Passeport français : 2 chiffres, 2 lettres, 5 chiffres (ex. 19IA21212).
- * Corrige les confusions typiques de l'OCR (Z/2, O/0, S/5…) quand le résultat respecte ce format.
+ * French passport: 2 digits, 2 letters, 5 digits (e.g. 19IA21212).
+ * Fixes typical OCR confusions (Z/2, O/0, S/5…) when the result matches that format.
  */
 export function fixFrenchPassport(num: string): string {
   if (num.length !== 9 || /^\d{2}[A-Z]{2}\d{5}$/.test(num)) return num;
@@ -185,7 +185,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
   }
   p.lastName = upperName(p.lastName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
   p.firstName = upperName(p.firstName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
-  // Ignorer les lignes de totaux, sous-titres et légendes (« 1 RICHOU + 6 SIMPLON »)
+  // Skip total rows, subtitles and legends ("1 RICHOU + 6 SIMPLON")
   if (/^(total|sous[- ]total|soit)\b/i.test(p.lastName) || /\d/.test(p.lastName)) return null;
   if (cells.some((c) => /\b(tour[\s-]*leader|accompagnat(eur|rice))\b/i.test(c ?? ""))) p.isTourLeader = true;
   const hasName = /\p{L}{2}/u.test(`${p.lastName} ${p.firstName}`);
@@ -213,7 +213,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
   if (v.birthPlace) p.birthPlace = upperName(v.birthPlace);
   p.nationality = normNationality(v.nationality);
 
-  // Pièce d'identité : colonnes séparées passeport / CNI, ou colonne combinée « P 19IA21212 ».
+  // Identity document: separate passport / ID card columns, or a combined column "P 19IA21212".
   if (v.passportNumber) {
     p.docType = "P";
     p.docNumber = v.passportNumber.replace(/\s+/g, "").toUpperCase();
@@ -222,7 +222,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
     p.docNumber = v.idCardNumber.replace(/\s+/g, "").toUpperCase();
   }
   if (v.docNumber) {
-    // Colonne « délivré le » non reconnue : la date atterrit à côté du numéro.
+    // "Issued on" column not recognized: the date ends up next to the number.
     const date = v.docNumber.match(DATE_RE);
     if (date) {
       v.docIssueDate ??= date[0];
@@ -257,7 +257,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
   return p;
 }
 
-/** Lit tous les voyageurs d'un tableau dont l'en-tête est reconnu. */
+/** Reads all travelers from a table whose header is recognized. */
 export function readTable(table: string[][], warnings: string[]): { people: ParsedPerson[]; header: HeaderMatch } | null {
   const header = findHeader(table);
   if (!header) return null;
@@ -265,7 +265,7 @@ export function readTable(table: string[][], warnings: string[]): { people: Pars
   for (let r = header.rowIndex + 1; r < table.length; r++) {
     const row = table[r];
     if (!row.some((c) => c && c.trim())) continue;
-    // Un second en-tête identique (tableau répété sur plusieurs pages) est ignoré.
+    // A repeated header (table spanning several pages) is skipped.
     if (findHeader([row])) continue;
     const p = rowToPerson(row, header.columns, warnings);
     if (p) people.push(p);
@@ -274,7 +274,7 @@ export function readTable(table: string[][], warnings: string[]): { people: Pars
 }
 
 /* ------------------------------------------------------------------ */
-/* Tableaux PDF : reconstruction des colonnes à partir des positions     */
+/* PDF tables: rebuilding columns from text positions                  */
 /* ------------------------------------------------------------------ */
 
 const ATOMIC = new Set<Field | null>([
@@ -283,10 +283,10 @@ const ATOMIC = new Set<Field | null>([
 ]);
 
 /**
- * Reconstruit un tableau depuis des lignes PDF positionnées :
- * - repère la bande d'en-tête (libellés de colonnes éventuellement sur plusieurs lignes),
- * - affecte chaque fragment de texte à la colonne dont il est le plus proche,
- * - regroupe en un même enregistrement les lignes qui forment une cellule sur plusieurs lignes.
+ * Rebuilds a table from positioned PDF lines:
+ * - finds the header band (column labels, possibly spread over several lines),
+ * - assigns each text fragment to the nearest column,
+ * - groups lines that form multi-line cells into a single record.
  */
 export function pdfTable(lines: PdfLine[]): string[][] | null {
   type Col = { x: number; label: string };
@@ -295,8 +295,8 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
 
   for (let i = 0; i < lines.length; i++) {
     const page = lines[i].page;
-    // Bande de lignes proches verticalement (≤ 14 pt) : en-têtes multi-lignes.
-    // Une ligne avec une date ou une civilité est une ligne de données, pas la suite de l'en-tête.
+    // Band of vertically close lines (≤ 14 pt): multi-line headers.
+    // A line with a date or a title is a data line, not a continuation of the header.
     const isData = (l: PdfLine) => {
       const t = l.items.map((it) => it.text).join(" ");
       return DATE_RE.test(t) || findPeopleInText(t).length > 0;
@@ -308,8 +308,8 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
       if (l.page !== page || lines[i].y - l.y > 14 || isData(l)) break;
       band.push(l);
     }
-    // Les mots d'un même libellé sont d'abord réunis (« DATE » + « DE »), puis les libellés
-    // empilés sont lus de haut en bas (« DATE DE » + « NAISSANCE »).
+    // Words of the same label are joined first ("DATE" + "DE"), then stacked labels
+    // are read top to bottom ("DATE DE" + "NAISSANCE").
     const segments = band.flatMap((l) => pdfLineSegments(l)).sort((a, b) => a.x - b.x);
     const groups: Col[] = [];
     for (const seg of segments) {
@@ -320,7 +320,7 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
     groups.sort((a, b) => a.x - b.x);
     const fields = new Set(groups.map((g) => headerField(g.label)).filter(Boolean));
     const hasName = fields.has("lastName") || fields.has("fullName");
-    // En-tête de la colonne nom illisible (OCR) : la première colonne non reconnue est prise pour le nom.
+    // Unreadable name column header (OCR): the first unrecognized column is taken as the name.
     const unnamedFirst = !hasName && groups.length > 0 && headerField(groups[0].label) == null;
     if (fields.size >= 3 && (hasName || unnamedFirst)) {
       if (unnamedFirst) groups[0].label = "NOM";
@@ -331,7 +331,7 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
   }
   if (headerIdx < 0) return null;
 
-  // Colonnes sans en-tête lisible (fréquent en OCR) : déduites de l'alignement des données.
+  // Columns without a readable header (common with OCR): inferred from data alignment.
   const dataLines: PdfLine[] = [];
   for (let i = headerIdx + 1; i < lines.length; i++) {
     if (/^(total|sous-total)\b/i.test(lines[i].items[0]?.text ?? "")) break;
@@ -375,11 +375,11 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
       const c = colOf(it.x);
       cells[c] = cells[c] ? `${cells[c]} ${it.text}` : it.text;
     }
-    // Répétition de l'en-tête sur une nouvelle page
+    // Header repeated on a new page
     if (cells.filter((c) => headerField(c)).length >= 3) continue;
     const startsRecord =
       (!!cells[nameCol] && findPeopleInText(cells[nameCol]).length > 0) ||
-      // Une colonne « une seule valeur » déjà remplie : c'est forcément une nouvelle personne.
+      // A single-value column that is already filled: this must be a new person.
       (!!cur && cells.some((v, c) => v && cur![c] && ATOMIC.has(fields[c]!)));
     const close = cur && l.page === lastPage && lastY - l.y < 16;
     if (cur && close && !startsRecord) {
@@ -401,7 +401,7 @@ export function pdfTable(lines: PdfLine[]): string[][] | null {
 const DOC_NUMBER_RE = /^(?=.*\d)[A-Z0-9]{6,14}$/;
 const DATE_ONLY_RE = /^\(?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\)?["'’.]?$/;
 
-/** Donne un en-tête aux colonnes qui n'en ont pas, d'après leur contenu (dates, n° de pièce, sexe). */
+/** Labels header-less columns from their content (dates, document numbers, gender). */
 function labelUnknownColumns(table: string[][]) {
   const header = table[0];
   const present = new Set(header.map((h) => (h ? headerField(h) : null)).filter(Boolean));

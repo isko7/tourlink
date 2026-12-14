@@ -1,6 +1,6 @@
 import { cn } from "@/components/ui/cn";
 
-/** Remplissage du voyage : nombre de clients / places max. */
+/** Trip fill rate: number of clients / max seats. */
 export function FillBar({ value, max, className }: { value: number; max: number | null; className?: string }) {
   const pct = max ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const over = max != null && value > max;

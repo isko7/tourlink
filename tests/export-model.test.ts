@@ -24,32 +24,32 @@ const travelers = [
 ];
 const trip = { name: "Cap Test", reference: null, startDate: "2027-02-03", endDate: "2027-02-10", showDeparture: null };
 
-describe("rooming list fusionnée", () => {
+describe("merged rooming list", () => {
   const m = buildRooming(trip, agencies, rooms, travelers, new Date("2026-12-01"));
-  it("produit titre, sections et totaux", () => {
+  it("builds the title, sections and totals", () => {
     expect(m.title).toBe("REPARTITION DES CHAMBRES – 3 pax + 1 TL");
     expect(m.tripLine).toBe("CAP TEST du 03/02/2027 au 10/02/2027");
     expect(m.sections.map((s) => [s.label, s.lines.length])).toEqual([["Single(s)", 2], ["Double(s)", 1]]);
     expect(m.totalLine).toBe("Soit un total de 3 chambres pour 3 personnes + 1 TL");
   });
-  it("affiche les départs et les statuts de vente", () => {
+  it("shows departures and sale statuses", () => {
     expect(m.showDeparture).toBe(true);
     expect(m.sections[1].lines[0].names).toBe("Mr MARTIN PAUL, Mme MARTIN JULIE [Option]");
     expect(m.sections[1].lines[0].departure).toBe("Départ NANTES");
     expect(m.sections[0].lines.map((l) => l.names)).toContain("TL");
   });
-  it("construit la légende par agence et départ", () => {
+  it("builds the legend per agency and departure", () => {
     expect(m.legend.map((l) => l.text)).toEqual(["1 PAX ALPHA DEPART PARIS + 1 TL DEPART PARIS", "2 PAX BETA DEPART NANTES"]);
   });
 });
 
-describe("APIS et excursions", () => {
-  it("liste les voyageurs nommés, agence par agence", () => {
+describe("APIS and excursions", () => {
+  it("lists named travelers, agency by agency", () => {
     const rows = buildApis(agencies, travelers);
     expect(rows.map((r) => r.lastName)).toEqual(["DURAND", "MARTIN", "MARTIN"]);
     expect(rows[0].gender).toBe("F");
   });
-  it("met le tour leader en tête de l'excursion et compte par agence", () => {
+  it("puts the tour leader first and counts per agency", () => {
     const m = buildExcursion(
       { id: "e", name: "Volcan", date: null, includeTourLeader: true, travelerIds: [travelers[1].id, travelers[0].id], updatedAt: new Date("2026-11-19") },
       agencies,

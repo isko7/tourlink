@@ -30,7 +30,7 @@ const opt = (v: FormDataEntryValue | null) => {
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 
 /* ------------------------------------------------------------------ */
-/* Dossiers                                                             */
+/* Trips                                                                */
 /* ------------------------------------------------------------------ */
 
 const TripSchema = z
@@ -173,11 +173,11 @@ export async function updateTripAgency(
 }
 
 /* ------------------------------------------------------------------ */
-/* Voyageurs                                                            */
+/* Travelers                                                            */
 /* ------------------------------------------------------------------ */
 
 const TravelerSchema = z.object({
-  /** Pris en compte uniquement pour le super-admin : les autres saisissent pour leur agence. */
+  /** Only used for the super admin: everyone else enters data for their own agency. */
   agencyId: z.string().uuid("Agence invalide").nullable(),
   civility: z.enum(["Mr", "Mme", "Mlle", "Enf"]).nullable(),
   lastName: z.string().trim().max(80),
@@ -208,8 +208,8 @@ export async function saveTraveler(tripId: string, travelerId: string | null, in
       ? await db.query.travelers.findFirst({ where: and(eq(travelers.id, travelerId), eq(travelers.tripId, tripId)) })
       : null;
     if (travelerId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Voyageur introuvable");
-    // Une fiche saisie à la main appartient à l'agence de celui qui la crée ;
-    // une fiche existante garde son agence (seul le super-admin peut la changer).
+    // A manually entered record belongs to the creator's agency;
+    // an existing record keeps its agency (only the super admin can change it).
     const agencyId = actor.isSuperadmin ? t.agencyId ?? cur?.agencyId : cur ? cur.agencyId : actor.agencyId;
     if (!agencyId) return { error: "Choisissez l'agence." };
     await requireLinkedAgency(tripId, agencyId);
@@ -230,7 +230,7 @@ export async function saveTraveler(tripId: string, travelerId: string | null, in
       updatedAt: new Date(),
     };
     if (cur) {
-      // Changement d'agence (super-admin) : la chambre, propre à l'ancienne agence, est libérée.
+      // Agency change (super admin): the room, which belonged to the previous agency, is released.
       const roomId = cur.agencyId === agencyId ? cur.roomId : null;
       await db.update(travelers).set({ ...values, roomId }).where(eq(travelers.id, cur.id));
     } else {
@@ -275,24 +275,24 @@ async function removeEmptyRooms(tripId: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Chambres                                                             */
+/* Rooms                                                                */
 /* ------------------------------------------------------------------ */
 
 const RoomSchema = z.object({
-  /** Pris en compte uniquement pour le super-admin. */
+  /** Only used for the super admin. */
   agencyId: z.string().uuid().nullable(),
   type: z.enum(["single", "double", "twin", "triple", "quad", "other"]),
   travelerIds: z.array(z.string().uuid()).min(1, "Choisissez au moins un occupant").max(8),
 });
 
-/** Crée ou modifie une chambre avec ses occupants. */
+/** Creates or updates a room and its occupants. */
 export async function saveRoom(tripId: string, roomId: string | null, input: z.infer<typeof RoomSchema>): Promise<ActionResult> {
   return guard(async (actor) => {
     await loadTripFor(actor, tripId);
     const r = RoomSchema.parse(input);
     const cur = roomId ? await db.query.rooms.findFirst({ where: and(eq(rooms.id, roomId), eq(rooms.tripId, tripId)) }) : null;
     if (roomId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Chambre introuvable");
-    // Nouvelle chambre : agence de l'utilisateur. Chambre existante : son agence d'origine.
+    // New room: the user's agency. Existing room: its original agency.
     const agencyId = cur ? cur.agencyId : actor.isSuperadmin ? r.agencyId : actor.agencyId;
     if (!agencyId) return { error: "Choisissez l'agence." };
     await requireLinkedAgency(tripId, agencyId);
@@ -377,8 +377,8 @@ export async function deleteExcursion(tripId: string, excursionId: string): Prom
 }
 
 /**
- * Remplace les inscriptions à une excursion pour les voyageurs que l'utilisateur gère
- * (les inscriptions des autres agences ne sont pas touchées).
+ * Replaces excursion sign-ups for the travelers the user manages
+ * (other agencies' sign-ups are left untouched).
  */
 export async function setRegistrations(tripId: string, excursionId: string, travelerIds: string[]): Promise<ActionResult> {
   return guard(async (actor) => {

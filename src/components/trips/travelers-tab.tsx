@@ -15,7 +15,7 @@ import { ImportModal } from "./import-modal";
 import { TravelerModal } from "./traveler-modal";
 import type { WorkspaceData } from "./types";
 
-/** Le passeport doit être valable 6 mois après le retour (règle la plus courante). */
+/** The passport must remain valid 6 months after the return date (the most common rule). */
 function docWarning(t: Traveler, endDate: string): string | null {
   if (!t.docExpiryDate) return null;
   const limit = new Date(endDate);

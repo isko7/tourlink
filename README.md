@@ -1,141 +1,143 @@
 # TourLink
 
-Plateforme commune à plusieurs agences de voyages : chaque agence charge **sa** rooming list, **sa** liste APIS et **ses** inscriptions aux excursions, dans **son** format (Word, Excel, CSV, PDF, scan). TourLink lit les fichiers, rapproche les voyageurs et ressort des documents **fusionnés dans un format unique**, par dossier de voyage. Fini la double saisie.
+Shared platform for several travel agencies: each agency uploads **its own** rooming list, APIS list and excursion sign-ups, in **its own** format (Word, Excel, CSV, PDF, scan). TourLink reads the files, matches travelers and produces documents **merged into a single format**, per trip. No more double entry.
 
-## Fonctionnalités
+The user interface is in French (it is used by French agencies); the code and documentation are in English.
+
+## Features
 
 | | |
 |---|---|
-| **Dossiers de voyage** | Créés par les agences *master* : destination, référence, dates, nombre de places (illimité si non renseigné : « X / ∞ »), agences participantes, statut. |
-| **Rooming list** | Import par agence, par glisser-déposer ou sélection du fichier (le fichier reçu écrase les chambres de l'agence) ; ville de départ choisie dans la fenêtre d'import ; saisie manuelle des chambres ; état de vente (confirmé / request / option) ; tour leader. |
-| **APIS** | Import par agence, rapprochement automatique avec les voyageurs déjà présents (« BROCHER Jean-Jacques » = « BROCHER JEAN JACQUES »), contrôle de complétude et de validité des pièces (6 mois après le retour). |
-| **Excursions** | Créées par les masters ; chaque agence inscrit ses clients à la main ou en important sa liste. |
-| **Exports fusionnés** | Rooming list **Word / PDF / Excel** (code couleur par agence, légende, colonne « Départ » automatique) ; APIS **Excel / CSV / PDF** ; excursions **une par une ou toutes** (un onglet ou une page par excursion). |
-| **Droits** | Super-admin, agences master, agences partenaires ; administrateurs et utilisateurs par agence. Une agence partenaire ne voit que ses clients et le remplissage global du voyage (X / max). |
-| **Historique** | Chaque import est tracé (fichier, agence, utilisateur, ajouts / mises à jour / suppressions, alertes). |
-| **Interface** | Next.js + Tailwind, thème clair / sombre (suit le système par défaut, bascule dans la barre de menu). |
+| **Trips** | Created by *master* agencies: destination, reference, dates, number of seats (unlimited when empty: "X / ∞"), participating agencies, status. |
+| **Rooming list** | Per-agency import by drag & drop or file picker (the uploaded file replaces that agency's rooms); departure city chosen in the import dialog; manual room entry; sale status (confirmed / request / option); tour leader. |
+| **APIS** | Per-agency import, automatic matching with existing travelers ("BROCHER Jean-Jacques" = "BROCHER JEAN JACQUES"), completeness and document validity checks (6 months after return). |
+| **Excursions** | Created by masters; each agency signs up its clients manually or by importing its list. |
+| **Merged exports** | Rooming list as **Word / PDF / Excel** (per-agency colors, legend, automatic departure column); APIS as **Excel / CSV / PDF**; excursions **one at a time or all at once** (one sheet or page per excursion). |
+| **Permissions** | Super admin, master agencies, partner agencies; admins and users per agency. A partner agency only sees its own clients and the trip's overall fill rate (X / max). |
+| **History** | Every import is logged (file, agency, user, created / updated / deleted, warnings). |
+| **UI** | Next.js + Tailwind, light / dark theme (follows the system by default, toggle in the menu bar). |
 
-### Rôles
+### Roles
 
-| Action | Super-admin | Agence master | Agence partenaire |
+| Action | Super admin | Master agency | Partner agency |
 |---|:-:|:-:|:-:|
-| Gérer les agences | ✓ | | |
-| Gérer les utilisateurs | toutes | admin : son agence | admin : son agence |
-| Créer / modifier un dossier, ses agences, ses excursions | ✓ | ✓ | |
-| Voir les dossiers | tous | tous | ceux où elle participe |
-| Voir les voyageurs | tous | tous | les siens + total du voyage |
-| Importer un fichier | au nom de l'agence choisie | en son nom | en son nom |
-| Saisir à la main (voyageur, chambre) | pour l'agence choisie | rattaché à son agence | rattaché à son agence |
-| Modifier / supprimer des lignes | toutes | toutes | les siennes |
-| Gérer les inscriptions aux excursions | toutes | toutes | les siennes |
-| Exports | fusionnés | fusionnés | ses propres données |
+| Manage agencies | ✓ | | |
+| Manage users | all | admin: own agency | admin: own agency |
+| Create / edit a trip, its agencies and excursions | ✓ | ✓ | |
+| See trips | all | all | the ones it takes part in |
+| See travelers | all | all | its own + trip total |
+| Import a file | on behalf of the chosen agency | on its own behalf | on its own behalf |
+| Manual entry (traveler, room) | for the chosen agency | attached to its agency | attached to its agency |
+| Edit / delete rows | all | all | its own |
+| Manage excursion sign-ups | all | all | its own |
+| Exports | merged | merged | its own data |
 
 ## Architecture
 
-- **Next.js 16 (App Router) + Tailwind CSS 4**, TypeScript, actions serveur et routes d'API dans la même application.
-- **PostgreSQL** via **Drizzle ORM** (`postgres.js`). Base locale ou externe (Neon, Supabase, RDS…), compatible avec les poolers en mode transaction. Index sur `(trip_id, agency_id)` et sur la clé de rapprochement ; listes paginées.
-- **Lecture des fichiers** (`src/lib/parsing`) :
-  1. *Extraction* : Word (XML du .docx, tableaux et paragraphes dans l'ordre), Excel (`exceljs`), CSV (UTF-8 ou Windows-1252, séparateur détecté), PDF (`pdf.js` avec positions : lignes et colonnes reconstruites, cellules sur plusieurs lignes).
-  2. *Heuristiques* : sections Single / Double / Twin, une ligne = une chambre, civilités, séparateurs (« , », « et », « avec », « + », « | »), dates de naissance sur la ligne suivante, totaux annoncés pour contrôle, reconnaissance des en-têtes de colonnes (une centaine de synonymes : « DT NAISS », « N° CNI OU PPT », « Nom JF »…).
-  3. *OCR gratuit* pour les PDF scannés et les photos : Tesseract (WebAssembly, modèle français embarqué, aucun service externe). Pages rendues à 180 dpi, photos débruitées ; les mots reconnus repassent par les mêmes lecteurs que le texte d'un PDF natif. Tolérant aux erreurs de lecture : en-têtes mal orthographiés, colonnes dont l'en-tête a disparu (déduites de leur contenu : dates, n° de pièce, sexe), confusions courantes dans les n° de passeport français (Z/2, O/0…). Environ 1 à 2 s par page.
-  4. *Lecture IA* (facultative, Claude) : dernier recours si une clé est configurée et que les étapes précédentes n'ont pas trouvé tout le monde, ou à la demande.
-  5. *Aperçu modifiable* avant écriture : nouveaux, mises à jour, suppressions, alertes (ex. genre incohérent avec la civilité).
-- **Rapprochement** (`src/lib/import/plan.ts`) : nom + prénom normalisés (accents, tirets, ordre des mots), puis nom partiel avec candidat unique, puis nom + date de naissance. Transaction unique et verrou par dossier à l'écriture.
-- **Exports** (`src/lib/export`) : un modèle commun, puis `docx` (Word), `pdfmake` (PDF, polices standard : quelques millisecondes), `exceljs` (Excel).
-- **Authentification** : sessions en base (jeton aléatoire, seul son SHA-256 est stocké), cookie `httpOnly`, mots de passe `bcrypt`. Contrôle des droits à chaque page, action et route.
+- **Next.js 16 (App Router) + Tailwind CSS 4**, TypeScript; server actions and API routes in the same app.
+- **PostgreSQL** via **Drizzle ORM** (`postgres.js`). Local or external database (Neon, Supabase, RDS…), compatible with transaction-mode poolers. Indexes on `(trip_id, agency_id)` and on the matching key; paginated lists.
+- **Document reading** (`src/lib/parsing`):
+  1. *Extraction*: Word (.docx XML, tables and paragraphs in order), Excel (`exceljs`), CSV (UTF-8 or Windows-1252, delimiter detection), PDF (`pdf.js` with positions: lines and columns rebuilt, multi-line cells).
+  2. *Heuristics*: Single / Double / Twin sections, one line = one room, titles, separators (",", "et", "avec", "+", "|"), birth dates on the next line, stated totals used as a check, column header recognition (about a hundred French synonyms: "DT NAISS", "N° CNI OU PPT", "Nom JF"…).
+  3. *Free OCR* for scanned PDFs and photos: Tesseract (WebAssembly, bundled French model, no external service). Pages rendered at 180 dpi, photos denoised; recognized words go through the same readers as native PDF text. Tolerant to reading errors: misspelled headers, columns whose header vanished (inferred from content: dates, document numbers, gender), common confusions in French passport numbers (Z/2, O/0…). Roughly 1–2 s per page.
+  4. *AI reading* (optional, Claude): last resort when an API key is configured and the previous steps did not find everyone, or on demand.
+  5. *Editable preview* before writing: new, updated, deleted rows and warnings (e.g. gender inconsistent with the title).
+- **Matching** (`src/lib/import/plan.ts`): normalized last + first name (accents, hyphens, word order), then partial name with a single candidate, then last name + birth date. Single transaction and per-trip lock on write.
+- **Exports** (`src/lib/export`): one shared model, then `docx` (Word), `pdfmake` (PDF, standard fonts: a few milliseconds), `exceljs` (Excel).
+- **Authentication**: database sessions (random token, only its SHA-256 is stored), `httpOnly` cookie, `bcrypt` passwords. Permissions checked on every page, action and route.
 
-Sur les fichiers d'exemple fournis (4 rooming lists, 4 APIS, 1 excursion, 4 formats différents), les 9 fichiers sont lus sans IA, chacun en 15 à 350 ms, et les documents fusionnés produits correspondent aux modèles attendus (APIS fusionné identique case par case au modèle). Les mêmes documents scannés en image sont relus par l'OCR en 1 à 2 s par page, avec le même résultat.
+On the provided sample files (4 rooming lists, 4 APIS lists, 1 excursion, 4 different formats), all 9 files are read without AI in 15–350 ms each, and the merged documents match the expected references (merged APIS identical cell by cell). The same documents converted to image-only scans are read back by OCR in 1–2 s per page with the same result.
 
-## Démarrage
+## Getting started
 
-Prérequis : Node.js 20+, PostgreSQL 14+ (ou Docker).
+Requirements: Node.js 20+, PostgreSQL 14+ (or Docker).
 
 ```bash
-cp .env.example .env.local          # puis renseigner les variables
-docker compose up -d db             # ou utilisez votre propre PostgreSQL (DATABASE_URL)
+cp .env.example .env.local          # then fill in the variables
+docker compose up -d db             # or use your own PostgreSQL (DATABASE_URL)
 npm install
-npm run db:migrate                  # crée les tables
-npm run db:seed                     # crée le super-administrateur (SEED_SUPERADMIN_*)
+npm run db:migrate                  # creates the tables
+npm run db:seed                     # creates the super admin (SEED_SUPERADMIN_*)
 npm run dev                         # http://localhost:3000
 ```
 
-`npm run db:seed -- --demo` ajoute en plus 4 agences de démonstration (2 master, 2 partenaires) avec les comptes `admin@<agence>.demo` et `agent@<agence>.demo` (mot de passe : `SEED_DEMO_PASSWORD`, par défaut `Demo-TourLink-2026`). À ne pas utiliser en production.
+`npm run db:seed -- --demo` also adds 4 demo agencies (2 masters, 2 partners) with the accounts `admin@<agency>.demo` and `agent@<agency>.demo` (password: `SEED_DEMO_PASSWORD`, default `Demo-TourLink-2026`). Do not use in production.
 
-### Variables d'environnement
+### Environment variables
 
-| Variable | Rôle |
+| Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Connexion PostgreSQL. |
-| `DATABASE_POOL_SIZE` | Taille du pool (défaut 10). |
-| `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` | Compte super-admin créé par `db:seed`. |
-| `ANTHROPIC_API_KEY` | Active la lecture IA en dernier recours. Facultatif : les scans et photos sont déjà lus par l'OCR gratuit. |
-| `ANTHROPIC_MODEL` | Modèle utilisé pour la lecture IA (défaut `claude-opus-5-5`). |
-| `MAX_UPLOAD_MB` | Taille maximale d'un fichier importé (défaut 4, imposé par Vercel). |
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `DATABASE_POOL_SIZE` | Pool size (default 10). |
+| `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` | Super admin account created by `db:seed`. |
+| `ANTHROPIC_API_KEY` | Enables AI reading as a last resort. Optional: scans and photos are already read by the free OCR. |
+| `ANTHROPIC_MODEL` | Model used for AI reading (default `claude-opus-5-5`). |
+| `MAX_UPLOAD_MB` | Max size of an imported file (default 4, imposed by Vercel). |
 
 ### Scripts
 
-| Commande | |
+| Command | |
 |---|---|
-| `npm run dev` / `build` / `start` | Développement, build et serveur de production. |
-| `npm test` | Tests (normalisation, lecture, rapprochement, exports). |
-| `npm run typecheck` / `lint` | Vérifications TypeScript et ESLint. |
-| `npm run db:generate` | Génère une migration après modification de `src/db/schema.ts`. |
-| `npm run db:migrate` / `db:seed` / `db:studio` | Migrations, données initiales, explorateur de base. |
+| `npm run dev` / `build` / `start` | Development, build and production server. |
+| `npm test` | Tests (normalization, reading, matching, exports). |
+| `npm run typecheck` / `lint` | TypeScript and ESLint checks. |
+| `npm run db:generate` | Generates a migration after editing `src/db/schema.ts`. |
+| `npm run db:migrate` / `db:seed` / `db:studio` | Migrations, initial data, database browser. |
 
-## Déploiement (Vercel) et environnements dev / prod
+## Deployment (Vercel) and dev / prod environments
 
-Deux environnements, chacun avec **sa propre base** :
+Two environments, each with **its own database**:
 
-| | Branche Git | Vercel | Base |
+| | Git branch | Vercel | Database |
 |---|---|---|---|
-| **Production** | `main` | environnement *Production* (votre domaine) | base de production |
-| **Développement / recette** | `dev` | environnement *Preview* de la branche `dev` (URL fixe, ex. `dev.votre-domaine.fr`) | base de développement (branche Neon) |
+| **Production** | `main` | *Production* environment (your domain) | production database |
+| **Development / staging** | `dev` | *Preview* environment of the `dev` branch (fixed URL, e.g. `dev.your-domain.com`) | development database (Neon branch) |
 
-Les autres branches et les pull requests obtiennent aussi une URL de prévisualisation sur la base de développement.
+Other branches and pull requests also get a preview URL on the development database.
 
-Mise en place, une seule fois :
-1. Importer le dépôt dans Vercel (framework Next.js détecté ; `vercel.json` est déjà fourni).
-2. **Storage → Neon** (Vercel Marketplace) : créer la base de production **en région Francfort (`aws-eu-central-1`)**, puis une branche Neon pour le développement. Les fonctions Vercel tournent aussi à Francfort (`regions: ["fra1"]` dans `vercel.json`) : latence minimale et données (passeports) hébergées dans l'UE.
-3. **Settings → Environment Variables** :
-   - `DATABASE_URL` : URL *pooled* de la base de prod, cochée **Production** seulement ; URL de la branche de dev, cochée **Preview** ;
-   - `ANTHROPIC_API_KEY` (et `ANTHROPIC_MODEL` si besoin) : Production et Preview ;
+One-time setup:
+1. Import the repository into Vercel (Next.js is detected; `vercel.json` is provided).
+2. **Storage → Neon** (Vercel Marketplace): create the production database **in the Frankfurt region (`aws-eu-central-1`)**, then a Neon branch for development. Vercel functions also run in Frankfurt (`regions: ["fra1"]` in `vercel.json`): minimal latency and data (passports) hosted in the EU.
+3. **Settings → Environment Variables**:
+   - `DATABASE_URL`: *pooled* URL of the production database, checked for **Production** only; URL of the dev branch, checked for **Preview**;
+   - `ANTHROPIC_API_KEY` (and `ANTHROPIC_MODEL` if needed): Production and Preview;
    - `MAX_UPLOAD_MB=4`.
-4. **Settings → Domains** : votre domaine sur `main`, un sous-domaine (ex. `dev.`) rattaché à la branche `dev`.
-5. Créer le super-administrateur de chaque base, depuis votre poste :
+4. **Settings → Domains**: your domain on `main`, a subdomain (e.g. `dev.`) attached to the `dev` branch.
+5. Create the super admin of each database from your machine:
    `DATABASE_URL=<url> SEED_SUPERADMIN_EMAIL=... SEED_SUPERADMIN_PASSWORD=... npm run db:seed`
 
-Ensuite, chaque `git push` déploie automatiquement, et **les migrations s'appliquent à la base de l'environnement concerné avant le build** (`vercel.json` : `npm run db:migrate && npm run build`). Circuit conseillé : développer sur `dev` (ou des branches de fonctionnalité fusionnées dans `dev`), valider sur l'URL de dev, puis fusionner `dev` dans `main` pour mettre en production.
+After that, every `git push` deploys automatically, and **migrations are applied to the matching environment's database before the build** (`vercel.json`: `npm run db:migrate && npm run build`). Suggested flow: work on `dev` (or feature branches merged into `dev`), validate on the dev URL, then merge `dev` into `main` to release.
 
-Contraintes Vercel prises en compte :
-- requêtes limitées à 4,5 Mo : import limité à 4 Mo par fichier (message explicite au-delà) ;
-- la route d'analyse dispose de 300 s (lecture IA des gros documents) ;
-- cookies de session `secure` en production (HTTPS fourni par Vercel).
+Vercel constraints handled:
+- requests capped at 4.5 MB: imports limited to 4 MB per file (explicit message above that);
+- the analysis route gets 300 s (AI reading of large documents);
+- `secure` session cookies in production (HTTPS provided by Vercel).
 
-## Arborescence
+## Project structure
 
 ```
 src/
-  app/                     pages (connexion, dossiers, administration) et routes d'API (import, export)
-  components/              interface (dossier, fenêtres d'import, administration, thème)
-  db/                      schéma Drizzle et connexion
+  app/                     pages (login, trips, administration) and API routes (import, export)
+  components/              UI (trip workspace, import dialogs, administration, theme)
+  db/                      Drizzle schema and connection
   lib/
-    auth/                  sessions, mots de passe, droits
-    actions/               actions serveur (dossiers, voyageurs, chambres, excursions, administration)
-    parsing/               extraction et lecture des fichiers d'agence (+ lecture IA)
-    import/                rapprochement et écriture des imports
-    export/                modèles et générateurs Word / PDF / Excel / CSV
-drizzle/                   migrations SQL
-scripts/                   migration et données initiales
-tests/                     tests automatisés (données fictives)
+    auth/                  sessions, passwords, permissions
+    actions/               server actions (trips, travelers, rooms, excursions, administration)
+    parsing/               extraction and reading of agency files (+ OCR, AI reading)
+    import/                matching and writing imports
+    export/                models and Word / PDF / Excel / CSV generators
+drizzle/                   SQL migrations
+scripts/                   migration and initial data
+tests/                     automated tests (synthetic data)
 ```
 
-## Ajouter un nouveau format d'agence
+## Supporting a new agency format
 
-Dans la plupart des cas, rien à faire : les en-têtes de colonnes et les mises en page « une ligne par chambre » sont reconnus automatiquement. Si une agence utilise un intitulé inconnu, ajoutez-le aux synonymes de `HEADER_RULES` (`src/lib/parsing/tabular.ts`) et un test dans `tests/heuristics.test.ts`. Pour les formats vraiment atypiques, la lecture IA prend le relais.
+Usually nothing to do: column headers and "one line per room" layouts are recognized automatically. If an agency uses an unknown header label, add it to the `HEADER_RULES` synonyms (`src/lib/parsing/tabular.ts`) together with a test in `tests/heuristics.test.ts`. For truly unusual layouts, AI reading takes over.
 
-## Limites connues
+## Known limitations
 
-- Les anciens formats binaires `.doc` et `.xls` ne sont pas lus : enregistrez-les en `.docx` / `.xlsx` (ou PDF).
-- OCR : l'écriture manuscrite n'est pas lue ; les photos doivent être nettes et à peu près droites (un scan à 300 dpi donne les meilleurs résultats). Les valeurs lues par OCR sont à vérifier dans l'aperçu.
-- Les fichiers d'origine ne sont pas conservés : seules les données extraites et l'historique des imports sont stockés.
-- Fichiers limités à 4 Mo par import (limite de Vercel).
+- Legacy binary `.doc` and `.xls` files are not read: save them as `.docx` / `.xlsx` (or PDF).
+- OCR: handwriting is not read; photos must be sharp and roughly straight (a 300 dpi scan gives the best results). Values read by OCR should be checked in the preview.
+- Original files are not stored: only the extracted data and the import history are kept.
+- Files are limited to 4 MB per import (Vercel limit).

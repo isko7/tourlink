@@ -14,7 +14,7 @@ export function NavBar({ actor }: { actor: Actor }) {
   const color = actor.agencyColor ? `#${actor.agencyColor}` : "var(--accent)";
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/85 backdrop-blur">
-      {/* Seule touche de couleur d'agence de l'interface */}
+      {/* The only agency-colored accent in the UI */}
       <div className="h-1" style={{ background: color }} />
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">

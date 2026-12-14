@@ -16,27 +16,27 @@ export class NotFoundError extends Error {
   }
 }
 
-/** Créer / modifier / supprimer des dossiers, gérer les excursions et les agences d'un dossier. */
+/** Create / edit / delete trips, manage a trip's excursions and agencies. */
 export function canManageTrips(a: Actor) {
   return a.isMaster;
 }
 
-/** Gérer les utilisateurs d'une agence. */
+/** Manage an agency's users. */
 export function canManageUsersOf(a: Actor, agencyId: string) {
   return a.isSuperadmin || (a.role === "admin" && a.agencyId === agencyId);
 }
 
-/** Les agences master voient tous les voyageurs ; les autres uniquement les leurs. */
+/** Master agencies see every traveler; others only their own. */
 export function visibleAgencyFilter(a: Actor): string | null {
   return a.isMaster ? null : a.agencyId;
 }
 
-/** Peut agir (import, saisie, suppression) au nom de cette agence. */
+/** Can act (import, entry, deletion) on behalf of this agency. */
 export function canActForAgency(a: Actor, agencyId: string) {
   return a.isMaster || a.agencyId === agencyId;
 }
 
-/** Charge un dossier en vérifiant que l'utilisateur y a accès. */
+/** Loads a trip, checking the user has access to it. */
 export async function loadTripFor(a: Actor, tripId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(tripId)) throw new NotFoundError("Dossier introuvable");
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });

@@ -85,7 +85,7 @@ export async function updateUser(userId: string, data: { role: "admin" | "user";
   if (user.id === actor.id && (!data.active || data.role !== "admin")) return { error: "Vous ne pouvez pas retirer vos propres droits." };
   if (!data.name.trim()) return { error: "Le nom est obligatoire." };
   if (data.role !== "admin" || !data.active) {
-    // On garde au moins un administrateur actif par agence.
+    // Keep at least one active admin per agency.
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(users)

@@ -7,7 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   {
-    // Interface en français : les apostrophes dans le texte JSX sont normales.
+    // The UI is in French: apostrophes in JSX text are expected.
     rules: { "react/no-unescaped-entities": "off" },
   },
   globalIgnores([

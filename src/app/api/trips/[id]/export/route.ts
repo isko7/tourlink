@@ -26,7 +26,7 @@ function slug(s: string) {
     .slice(0, 50);
 }
 
-/** Exports fusionnés : rooming list, APIS, excursions (une ou toutes). */
+/** Merged exports: rooming list, APIS, excursions (one or all). */
 export const GET = apiHandler<{ params: Promise<{ id: string }> }>(async (req, ctx, actor) => {
   const { id } = await ctx.params;
   await loadTripFor(actor, id);
@@ -34,7 +34,7 @@ export const GET = apiHandler<{ params: Promise<{ id: string }> }>(async (req, c
   const type = url.searchParams.get("type");
   const format = url.searchParams.get("format") ?? "xlsx";
   const excursionId = url.searchParams.get("excursionId") ?? "all";
-  // Les agences non master n'exportent que leurs propres clients.
+  // Non-master agencies only export their own clients.
   const data = await loadExportData(id, actor.isMaster ? null : actor.agencyId);
   const day = new Date().toISOString().slice(0, 10).split("-").reverse().join(".");
   const base = slug(data.trip.name);

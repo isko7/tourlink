@@ -11,7 +11,7 @@ export const maxDuration = 300;
 
 const KINDS = new Set<ImportKindCode>(["rooming", "apis", "excursion"]);
 
-/** Lit un fichier et renvoie un aperçu de l'import (rien n'est écrit en base). */
+/** Reads a file and returns an import preview (nothing is written to the database). */
 export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, ctx, actor) => {
   const { id } = await ctx.params;
   const trip = await loadTripFor(actor, id);
@@ -20,7 +20,7 @@ export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, 
   const kind = String(form.get("kind") ?? "") as ImportKindCode;
   if (!(file instanceof File)) return NextResponse.json({ error: "Aucun fichier reçu." }, { status: 400 });
   if (!KINDS.has(kind)) return NextResponse.json({ error: "Type d'import inconnu." }, { status: 400 });
-  // Vercel limite le corps d'une requête à 4,5 Mo : 4 Mo par défaut.
+  // Vercel caps request bodies at 4.5 MB: 4 MB by default.
   const maxMb = Number(process.env.MAX_UPLOAD_MB ?? 4);
   if (file.size > maxMb * 1024 * 1024) {
     return NextResponse.json(
@@ -41,7 +41,7 @@ export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, 
   const buf = Buffer.from(await file.arrayBuffer());
   const result = await parseFile(kind, buf, file.name, file.type || null, { mode });
 
-  // Valeurs par défaut saisies dans la fenêtre d'import (ville de départ, statut de vente)
+  // Defaults entered in the import dialog (departure city, sale status)
   const defaultDeparture = normCity((form.get("defaultDeparture") as string) || null);
   const defaultStatus = normSaleStatus((form.get("defaultStatus") as string) || null);
   const overrideDeparture = form.get("departureMode") === "override";

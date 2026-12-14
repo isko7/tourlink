@@ -40,7 +40,7 @@ const BodySchema = z.object({
   warnings: z.array(z.string().max(500)).max(200),
 });
 
-/** Écrit l'import validé dans l'aperçu : les données existantes de l'agence sont écrasées. */
+/** Writes the import confirmed in the preview: the agency's existing data is overwritten. */
 export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, ctx, actor) => {
   const { id } = await ctx.params;
   const trip = await loadTripFor(actor, id);
@@ -48,7 +48,7 @@ export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, 
   const { scope, createAgencyId, logAgencyId } = await resolveScope(actor, trip, body.kind, body.agencyId, body.excursionId);
   const people = body.people;
   const excluded = new Set(body.excluded);
-  // Lignes vides : ignorées comme si elles avaient été décochées.
+  // Empty rows: skipped as if they had been unchecked.
   people.forEach((p, i) => {
     if (!p.lastName && !p.firstName && !p.isTourLeader) excluded.add(i);
   });

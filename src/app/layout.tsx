@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Plateforme commune des agences : rooming lists, APIS et excursions centralisées par dossier de voyage.",
 };
 
-// Applique le thème (choix enregistré, sinon celui du système) avant le premier affichage.
+// Applies the theme (saved choice, otherwise the system's) before first paint.
 const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

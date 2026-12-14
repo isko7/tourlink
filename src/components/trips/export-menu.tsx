@@ -11,7 +11,7 @@ export interface ExportItem {
   href: string;
 }
 
-/** Menu déroulant de téléchargements (liens directs : le navigateur gère le fichier). */
+/** Download dropdown (plain links: the browser handles the file). */
 export function ExportMenu({ items, label = "Exporter", size = "md", variant = "secondary" }: {
   items: ExportItem[];
   label?: string;

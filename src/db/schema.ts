@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 /* ------------------------------------------------------------------ */
-/* Énumérations                                                        */
+/* Enums                                                               */
 /* ------------------------------------------------------------------ */
 
 export const userRole = pgEnum("user_role", ["superadmin", "admin", "user"]);
@@ -25,19 +25,19 @@ export const saleStatus = pgEnum("sale_status", ["confirmed", "request", "option
 export const importKind = pgEnum("import_kind", ["rooming", "apis", "excursion"]);
 
 /* ------------------------------------------------------------------ */
-/* Agences et utilisateurs                                             */
+/* Agencies and users                                                  */
 /* ------------------------------------------------------------------ */
 
 export const agencies = pgTable("agencies", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  /** Libellé court utilisé dans les légendes des exports (ex. RICHOU). */
+  /** Short label used in export legends (e.g. RICHOU). */
   shortName: text("short_name").notNull(),
-  /** Agence « créatrice » : crée les dossiers et voit tous les clients. */
+  /** "Master" agency: creates trips and sees every client. */
   isMaster: boolean("is_master").notNull().default(false),
-  /** Couleur de l'agence dans les exports (hex sans #). */
+  /** Agency color in exports (hex without #). */
   color: text("color").notNull().default("A8D08D"),
-  /** Ville de départ habituelle, proposée par défaut à l'import. */
+  /** Usual departure city, suggested by default on import. */
   defaultDeparture: text("default_departure"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -51,7 +51,7 @@ export const users = pgTable(
     name: text("name").notNull(),
     passwordHash: text("password_hash").notNull(),
     role: userRole("role").notNull().default("user"),
-    /** Null uniquement pour le super-administrateur. */
+    /** Null only for the super admin. */
     agencyId: uuid("agency_id").references(() => agencies.id, { onDelete: "cascade" }),
     active: boolean("active").notNull().default(true),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -63,7 +63,7 @@ export const users = pgTable(
 export const sessions = pgTable(
   "sessions",
   {
-    /** SHA-256 du jeton envoyé dans le cookie (le jeton brut n'est jamais stocké). */
+    /** SHA-256 of the token sent in the cookie (the raw token is never stored). */
     id: text("id").primaryKey(),
     userId: uuid("user_id")
       .notNull()
@@ -75,22 +75,22 @@ export const sessions = pgTable(
 );
 
 /* ------------------------------------------------------------------ */
-/* Dossiers de voyage                                                   */
+/* Trips                                                                */
 /* ------------------------------------------------------------------ */
 
 export const trips = pgTable(
   "trips",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Référence interne libre (ex. 27CAPVERT). */
+    /** Free-form internal reference (e.g. 27CAPVERT). */
     reference: text("reference"),
-    /** Destination / intitulé affiché dans les exports (ex. CAP VERT). */
+    /** Destination / title shown in exports (e.g. CAP VERT). */
     name: text("name").notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }).notNull(),
     maxPax: integer("max_pax"),
     status: tripStatus("status").notNull().default("open"),
-    /** Afficher la colonne « Départ » dans la rooming list (auto si null). */
+    /** Show the departure column in the rooming list (automatic when null). */
     showDeparture: boolean("show_departure"),
     notes: text("notes"),
     createdByAgencyId: uuid("created_by_agency_id").references(() => agencies.id, { onDelete: "set null" }),
@@ -101,7 +101,7 @@ export const trips = pgTable(
   (t) => [index("trips_start_idx").on(t.startDate)],
 );
 
-/** Agences participant à un dossier (les agences master voient tous les dossiers). */
+/** Agencies taking part in a trip (master agencies see every trip). */
 export const tripAgencies = pgTable(
   "trip_agencies",
   {
@@ -111,9 +111,9 @@ export const tripAgencies = pgTable(
     agencyId: uuid("agency_id")
       .notNull()
       .references(() => agencies.id, { onDelete: "cascade" }),
-    /** Couleur spécifique à ce dossier (sinon couleur de l'agence). */
+    /** Trip-specific color (otherwise the agency color). */
     colorOverride: text("color_override"),
-    /** Nombre de places réservées à l'agence (indicatif). */
+    /** Seats reserved for the agency (informational). */
     quota: integer("quota"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -158,7 +158,7 @@ export const travelers = pgTable(
     birthDate: date("birth_date", { mode: "string" }),
     birthPlace: text("birth_place"),
     nationality: text("nationality"), // ISO 3166 alpha-2
-    docType: text("doc_type"), // "P" passeport | "I" carte d'identité
+    docType: text("doc_type"), // "P" passport | "I" identity card
     docNumber: text("doc_number"),
     docIssueDate: date("doc_issue_date", { mode: "string" }),
     docExpiryDate: date("doc_expiry_date", { mode: "string" }),
@@ -167,7 +167,7 @@ export const travelers = pgTable(
     saleStatus: saleStatus("sale_status").notNull().default("confirmed"),
     isTourLeader: boolean("is_tour_leader").notNull().default(false),
     notes: text("notes"),
-    /** Clé de rapprochement normalisée (mots du nom triés, sans accents). */
+    /** Normalized matching key (sorted name words, no accents). */
     matchKey: text("match_key").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -195,7 +195,7 @@ export const excursions = pgTable(
     description: text("description"),
     price: text("price"),
     capacity: integer("capacity"),
-    /** Le tour leader participe-t-il (ligne dédiée dans l'export) ? */
+    /** Does the tour leader take part (dedicated row in the export)? */
     includeTourLeader: boolean("include_tour_leader").notNull().default(true),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -219,7 +219,7 @@ export const excursionRegistrations = pgTable(
 );
 
 /* ------------------------------------------------------------------ */
-/* Historique des imports                                               */
+/* Import history                                                       */
 /* ------------------------------------------------------------------ */
 
 export const imports = pgTable(
@@ -237,7 +237,7 @@ export const imports = pgTable(
     excursionId: uuid("excursion_id").references(() => excursions.id, { onDelete: "set null" }),
     fileName: text("file_name").notNull(),
     fileSize: integer("file_size").notNull(),
-    method: text("method").notNull(), // "parser" | "ai" | "manual"
+    method: text("method").notNull(), // "parser" | "ocr" | "ai" | "manual"
     stats: jsonb("stats").$type<Record<string, number>>().notNull().default({}),
     warnings: jsonb("warnings").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

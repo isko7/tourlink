@@ -11,8 +11,8 @@ const doc = (format: ExtractedDoc["format"], rows: string[][], tables: string[][
   text: rows.map((r) => r.join(" | ")).join("\n"),
 });
 
-describe("lecture des personnes", () => {
-  it("découpe les séparateurs usuels (virgule, et, avec, +, |)", () => {
+describe("reading people", () => {
+  it("splits on the usual separators (comma, et, avec, +, |)", () => {
     const names = (s: string) => findPeopleInText(s).map((p) => `${p.civility} ${p.lastName}/${p.firstName}`);
     expect(names("Mr DUPONT JEAN, Mme DUPONT MARIE")).toEqual(["Mr DUPONT/JEAN", "Mme DUPONT/MARIE"]);
     expect(names("Mme LEROY Anne avec Mme PETIT Lucie")).toEqual(["Mme LEROY/ANNE", "Mme PETIT/LUCIE"]);
@@ -20,7 +20,7 @@ describe("lecture des personnes", () => {
     expect(names("Mme ROUX LEA (16/09/1952) | Mr ROUX PAUL")).toEqual(["Mme ROUX/LEA", "Mr ROUX/PAUL"]);
   });
 
-  it("repère le tour leader et la ville de départ", () => {
+  it("detects the tour leader and the departure city", () => {
     const [a, b] = findPeopleInText("Mme ROSE Alice + Mr VERT Marc (Tour Leader) | Départ NANTES");
     expect(a.isTourLeader).toBe(false);
     expect(b.isTourLeader).toBe(true);
@@ -29,7 +29,7 @@ describe("lecture des personnes", () => {
 });
 
 describe("rooming list", () => {
-  it("lit les sections Single / Double / Twin et un TL sans nom", () => {
+  it("reads Single / Double / Twin sections and an unnamed TL", () => {
     const r = parseRooming(
       doc("docx", [
         ["Single(s)"],
@@ -56,18 +56,18 @@ describe("rooming list", () => {
     expect(r.warnings).toEqual([]);
   });
 
-  it("rattache les dates de naissance écrites sur la ligne suivante (PDF)", () => {
+  it("attaches birth dates written on the next line (PDF)", () => {
     const r = parseRooming(doc("pdf", [["CHAMBRE DOUBLE GRAND LIT"], ["...", "Mme ROUX LEA (16/09/1952) | Mr ROUX PAUL", "1"], ["(09/02/1953)"], ["1 chambres au total pour", "2 pax"]]));
     expect(r.people.map((p) => p.birthDate)).toEqual(["1952-09-16", "1953-02-09"]);
     expect(r.people.every((p) => p.roomType === "double")).toBe(true);
   });
 
-  it("signale un écart avec le total annoncé", () => {
+  it("flags a mismatch with the stated total", () => {
     const r = parseRooming(doc("pdf", [["Double"], ["Mr A AA", "Mme B BB"], ["3 personne(s) au total"]]));
     expect(r.warnings.some((w) => w.includes("annonce 3"))).toBe(true);
   });
 
-  it("regroupe une rooming list Excel par numéro de chambre", () => {
+  it("groups an Excel rooming list by room number", () => {
     const table = [
       ["N° chambre", "Type", "Nom", "Prénom"],
       ["1", "Double", "MARTIN", "Paul"],
@@ -84,7 +84,7 @@ describe("rooming list", () => {
 });
 
 describe("APIS", () => {
-  it("reconnaît les en-têtes et privilégie la civilité en cas de genre incohérent", () => {
+  it("recognizes headers and prefers the title when the gender conflicts", () => {
     const table = [
       ["Civ", "NOM", "PRENOM", "DT NAISS", "NATIONALITE", "SEXE", "N° PASSEPORT", "N° CNI", "DT PASS", "DT EXP", "NOM JF"],
       ["Mrs", "DURAND", "ALICE", "16/07/1951", "Française", "M", "", "AB123456", "15/06/2020", "14/06/2030", "PETIT"],
@@ -95,7 +95,7 @@ describe("APIS", () => {
     expect(r.warnings).toHaveLength(1);
   });
 
-  it("lit une colonne pièce combinée « P numéro »", () => {
+  it("reads a combined \"P number\" document column", () => {
     const table = [
       ["NOM", "PIÈCE D'IDENTITÉ", "DÉLIVRÉ LE", "EXPIRATION", "DATE DE NAISSANCE", "NATIONALITÉ"],
       ["Mme DURAND ALICE *", "P 12AB34567", "27/11/2019", "26/11/2029", "08/11/1968", "FRANCAISE"],
@@ -106,7 +106,7 @@ describe("APIS", () => {
 });
 
 describe("excursion", () => {
-  it("lit la liste d'inscrits et le nom de l'excursion, sans la ligne de total", () => {
+  it("reads sign-ups and the excursion name, without the total row", () => {
     const table = [
       ["Dos", "Civ", "Nom", "Prénom", "Ville", "Nb"],
       ["008", "Mme", "ROSE", "ANNE", "Vannes", "1"],

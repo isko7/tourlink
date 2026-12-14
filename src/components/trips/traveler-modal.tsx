@@ -42,7 +42,7 @@ export function TravelerModal({
   data: WorkspaceData;
   traveler: Traveler | null;
 }) {
-  // Saisie manuelle : la fiche est rattachée à l'agence de l'utilisateur (choix libre pour le super-admin).
+  // Manual entry: the record is attached to the user's agency (free choice for the super admin).
   const myAgency = data.agencies.find((a) => a.id === data.me.agencyId) ?? (data.me.isSuperadmin ? data.agencies[0] : undefined);
   const agencyName = data.agencies.find((a) => a.id === (traveler?.agencyId ?? myAgency?.id))?.name ?? "Votre agence";
   const [v, setV] = useState<TravelerInput>(() =>

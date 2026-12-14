@@ -48,10 +48,10 @@ function fromRows(format: FileFormat, rows: DocRow[], tables: string[][][], pdfL
 }
 
 /* ------------------------------------------------------------------ */
-/* Texte brut / CSV                                                     */
+/* Plain text / CSV                                                     */
 /* ------------------------------------------------------------------ */
 
-/** UTF-8 si valide, sinon Windows-1252 (exports Excel français classiques). */
+/** UTF-8 when valid, otherwise Windows-1252 (typical French Excel exports). */
 export function decodeText(buf: Buffer): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buf).replace(/^﻿/, "");
@@ -189,7 +189,7 @@ async function extractXlsx(buf: Buffer): Promise<ExtractedDoc> {
 }
 
 /* ------------------------------------------------------------------ */
-/* PDF (texte natif)                                                    */
+/* PDF (native text)                                                    */
 /* ------------------------------------------------------------------ */
 
 async function extractPdf(buf: Buffer): Promise<ExtractedDoc> {
@@ -217,15 +217,15 @@ async function extractPdf(buf: Buffer): Promise<ExtractedDoc> {
   return docFromLines("pdf", lines);
 }
 
-/** Construit un document à partir de lignes positionnées (PDF natif ou mots reconnus par OCR). */
+/** Builds a document from positioned lines (native PDF or OCR-recognized words). */
 export function docFromLines(format: ExtractedDoc["format"], lines: PdfLine[]): ExtractedDoc {
   const rows: DocRow[] = lines.map((l) => ({ cells: pdfLineCells(l), source: "pdf" }));
   return fromRows(format, rows, [], lines);
 }
 
 /**
- * Regroupe des fragments de texte positionnés en lignes (y croît vers le haut, comme en PDF).
- * `tolerance` : écart vertical admis, en proportion de la hauteur du texte.
+ * Groups positioned text fragments into lines (y grows upward, as in PDF).
+ * `tolerance`: allowed vertical gap, as a fraction of the text height.
  */
 export function groupLines(page: number, items: (PdfItem & { h: number })[], tolerance = 0.3): PdfLine[] {
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
@@ -244,12 +244,12 @@ export function groupLines(page: number, items: (PdfItem & { h: number })[], tol
     }));
 }
 
-/** Découpe une ligne PDF en blocs séparés par un espace horizontal significatif. */
+/** Splits a PDF line into blocks separated by a significant horizontal gap. */
 export function pdfLineCells(line: PdfLine): string[] {
   return pdfLineSegments(line).map((s) => s.text);
 }
 
-/** Comme pdfLineCells, avec la position de départ de chaque bloc. */
+/** Same as pdfLineCells, with the start position of each block. */
 export function pdfLineSegments(line: PdfLine): { x: number; text: string }[] {
   const out: { x: number; text: string }[] = [];
   let cur = "";

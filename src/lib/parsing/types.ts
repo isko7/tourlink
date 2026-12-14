@@ -3,11 +3,11 @@ import type { Civility, Gender } from "./normalize";
 export type RoomTypeCode = "single" | "double" | "twin" | "triple" | "quad" | "other";
 export type ImportKindCode = "rooming" | "apis" | "excursion";
 
-/** Une ligne de document : cellules de tableau, paragraphe ou ligne PDF découpée en blocs. */
+/** A document row: table cells, a paragraph, or a PDF line split into blocks. */
 export interface DocRow {
   cells: string[];
   source: "table" | "para" | "pdf" | "sheet";
-  /** Index du tableau (docx / feuille) d'où vient la ligne. */
+  /** Index of the table (docx / sheet) the row comes from. */
   table?: number;
 }
 
@@ -16,7 +16,7 @@ export interface PdfItem {
   y: number;
   w: number;
   text: string;
-  /** Bloc déjà complet (expression reconnue par l'OCR) : jamais fusionné avec ses voisins. */
+  /** Already complete block (phrase recognized by OCR): never merged with its neighbors. */
   whole?: boolean;
 }
 
@@ -29,16 +29,16 @@ export interface PdfLine {
 export interface ExtractedDoc {
   format: "docx" | "xlsx" | "csv" | "pdf" | "image" | "text";
   rows: DocRow[];
-  /** Tableaux structurés (docx, feuilles Excel, CSV). */
+  /** Structured tables (docx, Excel sheets, CSV). */
   tables: string[][][];
-  /** Lignes PDF avec positions, pour la lecture en colonnes. */
+  /** PDF lines with positions, for column-based reading. */
   pdfLines?: PdfLine[];
-  /** Pas de texte exploitable : nécessite une lecture IA (scan, photo). */
+  /** No usable text: needs OCR or AI reading (scan, photo). */
   needsOcr: boolean;
   text: string;
 }
 
-/** Un voyageur tel que lu dans un document (valeurs déjà normalisées). */
+/** A traveler as read from a document (values already normalized). */
 export interface ParsedPerson {
   civility: Civility | null;
   lastName: string;
@@ -56,7 +56,7 @@ export interface ParsedPerson {
   departureCity: string | null;
   saleStatus: "confirmed" | "request" | "option" | null;
   isTourLeader: boolean;
-  /** Regroupement en chambres (rooming list) : même valeur = même chambre. */
+  /** Room grouping (rooming list): same value = same room. */
   roomRef: string | null;
   roomType: RoomTypeCode | null;
 }
@@ -69,7 +69,7 @@ export interface ParseResult {
   meta: {
     title?: string | null;
     excursionName?: string | null;
-    /** Nombre de personnes annoncé par le document (contrôle de cohérence). */
+    /** Number of people stated by the document (consistency check). */
     declaredTotal?: number | null;
   };
 }

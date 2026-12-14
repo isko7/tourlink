@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Mode sombre piloté par la classe .dark sur <html> (posée avant le premier rendu). */
+/* Dark mode driven by the .dark class on <html> (set before first paint). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -83,7 +83,7 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 
-/* Champs de formulaire homogènes (couche components : les utilitaires restent prioritaires) */
+/* Consistent form fields (components layer: utility classes still take precedence) */
 @layer components {
   .field {
     @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60;

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Filtre rapide : sans cookie de session, redirection vers /login.
- * La validité réelle de la session est vérifiée côté serveur à chaque page / action.
+ * Fast filter: without a session cookie, redirect to /login.
+ * The session itself is validated server-side on every page / action.
  */
 export function proxy(request: NextRequest) {
   const hasSession = request.cookies.has("tl_session");

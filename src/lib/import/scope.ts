@@ -8,9 +8,9 @@ import type { ImportKindCode } from "@/lib/parsing/types";
 import type { ImportScope } from "./apply";
 
 /**
- * Détermine les données écrasées par un import : chaque agence (master comprise)
- * importe uniquement en son nom. Seul le super-administrateur, qui n'a pas d'agence,
- * choisit l'agence concernée.
+ * Determines which data an import overwrites: every agency (masters included)
+ * imports only on its own behalf. Only the super admin, who has no agency,
+ * picks the target agency.
  */
 export async function resolveScope(
   actor: Actor,

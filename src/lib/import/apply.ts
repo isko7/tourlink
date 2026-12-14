@@ -8,7 +8,7 @@ import { planImport, type ExistingTraveler, type ImportPlan } from "./plan";
 
 export interface ImportScope {
   tripId: string;
-  /** Agence dont les données sont écrasées (null : toutes, utilisé pour les aperçus globaux). */
+  /** Agency whose data is overwritten (null: all agencies, used for global previews). */
   agencyId: string | null;
   kind: ImportKindCode;
   excursionId?: string | null;
@@ -39,7 +39,7 @@ export async function loadExisting(tx: Tx | typeof db, scope: ImportScope): Prom
     .orderBy(travelers.position);
 }
 
-/** Aperçu : ce que l'import va créer, mettre à jour, supprimer ou désinscrire. */
+/** Preview: what the import will create, update, delete or unregister. */
 export async function previewImport(scope: ImportScope, people: ParsedPerson[], removeMissing: boolean, excluded: number[] = []) {
   const existing = await loadExisting(db, scope);
   const plan = planImport(existing, people, { kind: scope.kind, removeMissing, excluded: new Set(excluded) });
@@ -69,13 +69,13 @@ async function registeredInScope(tx: Tx | typeof db, scope: ImportScope): Promis
 export interface CommitInput {
   scope: ImportScope;
   people: ParsedPerson[];
-  /** Index des lignes décochées dans l'aperçu. */
+  /** Indexes of rows unchecked in the preview. */
   excluded: number[];
   removeMissing: boolean;
   defaults: ImportDefaults;
-  /** Agence à laquelle rattacher les nouveaux voyageurs. */
+  /** Agency new travelers are attached to. */
   createAgencyId: string;
-  /** Agence inscrite dans l'historique des imports. */
+  /** Agency recorded in the import history. */
   logAgencyId: string;
   userId: string;
   file: { name: string; size: number; method: string };
@@ -99,7 +99,7 @@ function nn<T>(v: T | null | undefined, fallback: T | null | undefined): T | nul
 export async function commitImport(input: CommitInput): Promise<CommitStats> {
   const { scope, people, defaults } = input;
   return db.transaction(async (tx) => {
-    // Verrou par dossier : deux imports simultanés sur le même dossier s'exécutent l'un après l'autre.
+    // Per-trip lock: two concurrent imports on the same trip run one after the other.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${scope.tripId}))`);
     const existing = await loadExisting(tx, scope);
     const plan: ImportPlan = planImport(existing, people, {
@@ -109,7 +109,7 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
     });
     const stats: CommitStats = { created: 0, updated: 0, deleted: 0, rooms: 0, registered: 0, unregistered: 0, skipped: 0 };
 
-    // Rooming : la répartition de l'agence est entièrement remplacée.
+    // Rooming: the agency's room allocation is fully replaced.
     const roomIds = new Map<string, string>();
     if (scope.kind === "rooming") {
       if (!scope.agencyId) throw new Error("Une rooming list doit être rattachée à une agence.");
@@ -155,7 +155,7 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
         const set: Partial<typeof travelers.$inferInsert> = { updatedAt: now };
         const hasName = Boolean(p.lastName || p.firstName);
         if (scope.kind === "apis") {
-          // L'APIS fait référence pour l'identité (colonnes nom / prénom séparées).
+          // APIS is the reference for identity (separate last / first name columns).
           if (hasName) Object.assign(set, { lastName: p.lastName, firstName: p.firstName });
           Object.assign(set, {
             maidenName: nn(p.maidenName, cur.maidenName),

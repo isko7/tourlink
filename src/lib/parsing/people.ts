@@ -9,12 +9,12 @@ import {
 } from "./normalize";
 import { emptyPerson, type ParsedPerson, type RoomTypeCode } from "./types";
 
-// Civilité précédée d'un début de texte ou de n'importe quel signe (bords de tableau lus par l'OCR : « [Mme »).
+// Title preceded by start of text or any symbol (table borders read by OCR: "[Mme").
 const CIV_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${CIVILITY_PATTERN})(?=[\\s|]|$)`, "gu");
 const TL_RE = /\(?\s*\b(tour[\s-]*leader|accompagnat(?:eur|rice)|guide accompagnateur|TL)\b\s*\)?/i;
 const DEPARTURE_RE = /\bd[ée]part\s*(?:de|:)?\s*:?\s*([A-ZÀ-Ü][A-Za-zÀ-ÿ' -]{1,40}?)(?=\s*(?:[|,;)]|$|\s{2,}|\s+(?:et|avec)\s))/i;
 
-/** Civilité + nom (lecture d'un texte du type « Mr LE MEN HENRI, Mme LE BAHER JEANNINE »). */
+/** Title + name (reads text such as "Mr LE MEN HENRI, Mme LE BAHER JEANNINE"). */
 export function findPeopleInText(text: string): ParsedPerson[] {
   const s = ` ${text} `;
   const matches = [...s.matchAll(CIV_RE)];
@@ -29,7 +29,7 @@ export function findPeopleInText(text: string): ParsedPerson[] {
     p.civility = normCivility(m[1]);
     p.gender = genderFromCivility(p.civility);
 
-    // Date de naissance entre parenthèses : « (16/09/1952) »
+    // Birth date in parentheses: "(16/09/1952)"
     const bd = chunk.match(/\(\s*(\d{1,2}[/.]\d{1,2}[/.]\d{2,4})\s*\)/);
     if (bd) {
       p.birthDate = normDate(bd[1], "birth");
@@ -44,7 +44,7 @@ export function findPeopleInText(text: string): ParsedPerson[] {
       p.departureCity = normCity(dep[1]);
       chunk = chunk.replace(dep[0], " ");
     }
-    // Le nom s'arrête au premier séparateur de bloc (cellule suivante, « et », « avec », « + »...).
+    // The name stops at the first block separator (next cell, "et", "avec", "+"...).
     chunk = chunk.replace(/^[\s|]+/, "");
     chunk = chunk.split(/\s*\|\s*|\s*[,;+&]\s*|\s+(?:et|avec|and|\/)\s+/i)[0];
     chunk = chunk
@@ -65,19 +65,19 @@ export function findPeopleInText(text: string): ParsedPerson[] {
   return people;
 }
 
-/** Détecte une ville de départ dans une ligne (« Départ NANTES »). */
+/** Detects a departure city in a line ("Départ NANTES"). */
 export function findDeparture(text: string): string | null {
   const m = text.match(DEPARTURE_RE);
   return m ? normCity(m[1]) : null;
 }
 
-/** Ligne qui désigne uniquement le tour leader (« TL », « Tour Leader »). */
+/** Line that only designates the tour leader ("TL", "Tour Leader"). */
 export function isTourLeaderOnly(text: string): boolean {
   const t = cleanSpaces(text.replace(/^\d+[.)]?\s*/, ""));
   return /^(TL|T\.L\.|tour[\s-]*leader|accompagnat(eur|rice))$/i.test(t);
 }
 
-/** Type de chambre évoqué dans un libellé, ou null (ou "ambiguous" si plusieurs types). */
+/** Room type mentioned in a label, or null ("ambiguous" if several types). */
 export function detectRoomType(text: string): RoomTypeCode | "ambiguous" | null {
   const t = cleanSpaces(text).toLowerCase();
   const found = new Set<RoomTypeCode>();
@@ -99,7 +99,7 @@ export function roomTypeFromCount(n: number): RoomTypeCode {
   return "other";
 }
 
-/** Nombre de personnes annoncé dans une ligne de total (« 6 personne(s) au total », « 5 Chambres pour 9 personnes »). */
+/** Number of people stated in a total line ("6 personne(s) au total", "5 Chambres pour 9 personnes"). */
 export function declaredPeopleCount(text: string): number | null {
   const t = text.toLowerCase();
   if (!/(total|soit)/.test(t)) return null;

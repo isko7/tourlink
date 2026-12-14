@@ -13,8 +13,8 @@ export interface ExportData {
 }
 
 /**
- * Charge un dossier pour l'export. `agencyId` restreint aux données d'une agence
- * (utilisateurs non master : ils n'exportent que leurs propres clients).
+ * Loads a trip for export. `agencyId` restricts the data to one agency
+ * (non-master users only export their own clients).
  */
 export async function loadExportData(tripId: string, agencyId: string | null): Promise<ExportData> {
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });
@@ -42,11 +42,11 @@ export async function loadExportData(tripId: string, agencyId: string | null): P
     db.select().from(excursions).where(eq(excursions.tripId, tripId)).orderBy(asc(excursions.position), asc(excursions.date), asc(excursions.createdAt)),
   ]);
 
-  // Agences présentes dans les données mais pas (ou plus) rattachées au dossier
+  // Agencies present in the data but not (or no longer) linked to the trip
   const missing = [...new Set(travelerRows.map((t) => t.agencyId))].filter((id) => !links.some((l) => l.id === id));
   const extra = missing.length ? await db.select().from(agencies).where(inArray(agencies.id, missing)) : [];
 
-  // Ordre des agences : masters d'abord, puis ordre de rattachement au dossier.
+  // Agency order: masters first, then the order they were linked to the trip.
   const all = [
     ...links.map((l) => ({ ...l, color: l.colorOverride || l.color })),
     ...extra.map((a) => ({ ...a, colorOverride: null, linkedAt: a.createdAt })),

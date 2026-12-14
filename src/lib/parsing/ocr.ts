@@ -5,19 +5,19 @@ import { docFromLines, groupLines, UnsupportedFileError } from "./extract";
 import type { ExtractedDoc, PdfItem, PdfLine } from "./types";
 
 /**
- * OCR gratuit et local (Tesseract, modèle français embarqué) pour les PDF scannés et les photos.
- * Les mots reconnus sont replacés dans un repère « page A4 en points » puis passent par les mêmes
- * lecteurs que le texte d'un PDF natif (lignes, colonnes, sections de chambres…).
+ * Free, local OCR (Tesseract with a bundled French model) for scanned PDFs and photos.
+ * Recognized words are mapped onto an "A4 page in points" coordinate system, then go through the
+ * same readers as native PDF text (lines, columns, room sections…).
  */
 
 const A4_WIDTH_PT = 595;
 const MAX_PAGES = 20;
-/** Résolution de rendu des PDF scannés : 2,5 × 72 dpi = 180 dpi, bon compromis précision / vitesse. */
+/** Render resolution for scanned PDFs: 2.5 × 72 dpi = 180 dpi, a good accuracy / speed trade-off. */
 const PDF_RENDER_SCALE = 2.5;
 
 let workerPromise: Promise<Worker> | null = null;
 
-/** Un seul moteur par instance de serveur, réutilisé d'une requête à l'autre (le chargement du modèle prend ~1 s). */
+/** One engine per server instance, reused across requests (loading the model takes ~1 s). */
 function getWorker(): Promise<Worker> {
   if (!workerPromise) {
     workerPromise = (async () => {
@@ -34,7 +34,7 @@ function getWorker(): Promise<Worker> {
   return workerPromise;
 }
 
-// Les pages d'une même instance sont lues l'une après l'autre (un seul moteur).
+// Pages on the same instance are read one after another (single engine).
 let queue: Promise<unknown> = Promise.resolve();
 function serial<T>(fn: () => Promise<T>): Promise<T> {
   const run = queue.then(fn, fn);
@@ -58,15 +58,15 @@ async function recognizePage(image: Buffer, pageNo: number, pixelsPerPoint: numb
   for (const block of data.blocks ?? []) {
     for (const para of block.paragraphs) {
       for (const line of para.lines) {
-        // Les mots séparés par un espace normal forment une expression (comme dans un PDF natif) ;
-        // un écart plus large marque un changement de colonne.
+        // Words separated by a normal space form a phrase (as in a native PDF);
+        // a wider gap marks a column change.
         const lineHeight = Math.max(1, line.bbox.y1 - line.bbox.y0);
         let cur: { x0: number; x1: number; y0: number; y1: number; text: string } | null = null;
         const flush = () => {
           if (!cur) return;
           items.push({
             x: cur.x0 / pixelsPerPoint,
-            // y vers le haut, comme dans un PDF ; centre du texte pour regrouper les lignes
+            // y upward as in a PDF; text center used to group lines
             y: -((cur.y0 + cur.y1) / 2) / pixelsPerPoint,
             w: (cur.x1 - cur.x0) / pixelsPerPoint,
             h: (cur.y1 - cur.y0) / pixelsPerPoint,
@@ -76,7 +76,7 @@ async function recognizePage(image: Buffer, pageNo: number, pixelsPerPoint: numb
           cur = null;
         };
         for (const w of line.words) {
-          // Traits de tableau lus comme du texte (« | », « [ ») : retirés, et ils séparent les colonnes.
+          // Table rules read as text ("|", "["): removed, and treated as column separators.
           const text = w.text.trim().replace(/^[|[\]{}]+|[|[\]{}]+$/g, "");
           const isRule = /^[|[\]{}]/.test(w.text.trim()) || /[|[\]{}]$/.test(w.text.trim());
           if (!text || w.confidence < 20 || /^[|[\]{}_—–-]+$/.test(text)) {
@@ -101,7 +101,7 @@ async function recognizePage(image: Buffer, pageNo: number, pixelsPerPoint: numb
   return { lines: groupLines(pageNo, items, 0.5), confidence: data.confidence };
 }
 
-/** Prépare une photo / image : orientation conservée, agrandie si trop petite pour une bonne lecture. */
+/** Prepares a photo / image: orientation kept, upscaled when too small to read well. */
 async function prepareImage(buf: Buffer): Promise<{ png: Buffer; pixelsPerPoint: number }> {
   const { createCanvas, loadImage } = await import("@napi-rs/canvas");
   let img;
@@ -116,7 +116,7 @@ async function prepareImage(buf: Buffer): Promise<{ png: Buffer; pixelsPerPoint:
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  // Niveaux de gris + filtre médian 3×3 : supprime le grain des photos sans effacer les lettres.
+  // Grayscale + 3×3 median filter: removes photo grain without erasing letters.
   const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
   denoise(frame.data, canvas.width, canvas.height);
   ctx.putImageData(frame, 0, 0);
@@ -143,7 +143,7 @@ function denoise(rgba: Uint8ClampedArray, w: number, h: number) {
   }
 }
 
-/** Lit un PDF scanné ou une image par OCR et renvoie un document exploitable par les lecteurs habituels. */
+/** Reads a scanned PDF or an image with OCR and returns a document the regular readers can use. */
 export async function ocrDocument(buf: Buffer, format: ExtractedDoc["format"]): Promise<{ doc: ExtractedDoc; stats: OcrStats }> {
   const t0 = Date.now();
   const lines: PdfLine[] = [];

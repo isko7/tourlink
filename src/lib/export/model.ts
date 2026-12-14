@@ -1,6 +1,6 @@
 /**
- * Modèles de sortie (indépendants du format) : rooming list, APIS et excursions fusionnées.
- * Les générateurs Word / PDF / Excel / CSV ne font que mettre en page ces modèles.
+ * Format-independent output models: merged rooming list, APIS and excursions.
+ * The Word / PDF / Excel / CSV generators only lay these models out.
  */
 import { frDate } from "@/lib/parsing/normalize";
 
@@ -8,7 +8,7 @@ export interface ExportAgency {
   id: string;
   name: string;
   shortName: string;
-  color: string; // hex sans #
+  color: string; // hex without #
   isMaster: boolean;
   order: number;
 }
@@ -79,7 +79,7 @@ export const ROOM_TYPE_LABEL: Record<ExportRoom["type"], string> = {
 };
 const SALE_LABEL = { confirmed: "", request: "Request", option: "Option" } as const;
 
-/** « Mr LE MEN HENRI », « TL », « Mr BOMPAIS PATRICE (Tour Leader) », « … [Option] ». */
+/** "Mr LE MEN HENRI", "TL", "Mr BOMPAIS PATRICE (Tour Leader)", "… [Option]". */
 export function displayName(t: ExportTraveler): string {
   const name = [t.civility, t.lastName, t.firstName].filter(Boolean).join(" ").trim();
   let s = t.isTourLeader ? (t.lastName || t.firstName ? `${name} (Tour Leader)` : "TL") : name;
@@ -87,7 +87,7 @@ export function displayName(t: ExportTraveler): string {
   return s;
 }
 
-/** Couleur de texte plus soutenue, pour les légendes (même teinte que le fond de cellule). */
+/** Darker text color for legends (same hue as the cell background). */
 export function darken(hex: string, factor = 0.62): string {
   const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
   const r = Math.round(((n >> 16) & 255) * factor);
@@ -189,7 +189,7 @@ export function buildRooming(
   const tl = placed.filter((t) => t.isTourLeader).length;
   const totalRooms = sections.reduce((n, s) => n + s.lines.length, 0);
 
-  // Légende : « 13 PAX RICHOU DEPART NANTES + 1 TL DEPART NANTES »
+  // Legend: "13 PAX RICHOU DEPART NANTES + 1 TL DEPART NANTES"
   const legend: RoomingModel["legend"] = [];
   const groups = new Map<string, { agency: ExportAgency; dep: string | null; pax: number; tl: number }>();
   for (const t of placed) {
@@ -318,7 +318,7 @@ export function buildExcursion(
     .sort((a, b) => agencyById.get(a.agencyId)!.order - agencyById.get(b.agencyId)!.order || a.position - b.position);
   const tls = registered.filter((t) => t.isTourLeader);
   const pax = registered.filter((t) => !t.isTourLeader);
-  // Le tour leader du dossier est ajouté en tête s'il participe, même sans inscription explicite.
+  // The trip's tour leader is listed first when taking part, even without an explicit sign-up.
   const tripTl = travelers.find((t) => t.isTourLeader);
   if (excursion.includeTourLeader && !tls.length && tripTl) tls.push(tripTl);
 

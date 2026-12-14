@@ -10,7 +10,7 @@ export { aiAvailable } from "./ai";
 export type * from "./types";
 
 export interface ParseOptions {
-  /** "auto" : lecteurs intégrés (+ OCR pour les scans), IA en dernier recours ; "ai" : IA directement. */
+  /** "auto": built-in readers (+ OCR for scans), AI as a last resort; "ai": AI straight away. */
   mode?: "auto" | "ai" | "parser";
 }
 
@@ -28,11 +28,11 @@ function looksIncomplete(r: ParseResult) {
 }
 
 /**
- * Lit un fichier d'agence (Word, Excel, CSV, PDF, scan, photo) et renvoie les voyageurs normalisés.
- * 1. Texte natif (Word, Excel, CSV, PDF) : lecteurs intégrés, gratuits et instantanés.
- * 2. Scan ou photo : OCR local gratuit (Tesseract), puis les mêmes lecteurs.
- * 3. Lecture IA, seulement si une clé est configurée et que les étapes précédentes n'ont pas suffi
- *    (ou si l'utilisateur la demande).
+ * Reads an agency file (Word, Excel, CSV, PDF, scan, photo) and returns normalized travelers.
+ * 1. Native text (Word, Excel, CSV, PDF): built-in readers, free and instant.
+ * 2. Scan or photo: free local OCR (Tesseract), then the same readers.
+ * 3. AI reading, only if an API key is configured and the previous steps were not enough
+ *    (or if the user asks for it).
  */
 export async function parseFile(
   kind: ImportKindCode,

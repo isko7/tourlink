@@ -7,15 +7,15 @@ const globalForDb = globalThis as unknown as { pg?: ReturnType<typeof postgres> 
 
 function client() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL n'est pas défini");
+  if (!url) throw new Error("DATABASE_URL is not set");
   return postgres(url, {
     max: Number(process.env.DATABASE_POOL_SIZE ?? 10),
-    // Compatible avec les poolers externes (PgBouncer, Supabase, Neon) en mode transaction.
+    // Compatible with external poolers (PgBouncer, Supabase, Neon) in transaction mode.
     prepare: false,
   });
 }
 
-// Réutilise le pool entre les rechargements à chaud en développement.
+// Reuse the pool across hot reloads in development.
 const pg = globalForDb.pg ?? client();
 if (process.env.NODE_ENV !== "production") globalForDb.pg = pg;
 

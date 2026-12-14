@@ -14,7 +14,7 @@ const CAPACITY: Record<RoomTypeCode, number> = { single: 1, double: 2, twin: 2, 
 const CIV_ONLY = /^(Mr|Mme|Mlle|Mrs|Ms|M\.|Miss|Monsieur|Madame|Mademoiselle)\.?$/i;
 const SKIP_LINE = /^(total|sous[- ]total|soit un total|l[ée]gende|synth[eè]se|page\s*:?\s*\d)/i;
 
-/** Fusionne une cellule « Mr » isolée avec la cellule suivante (PDF mis en colonnes). */
+/** Merges a lone "Mr" cell with the next cell (column-laid-out PDFs). */
 function joinCells(cells: string[]): string {
   const out: string[] = [];
   for (let i = 0; i < cells.length; i++) {
@@ -61,7 +61,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
   const warnings: string[] = [];
   const declaredTotal = declaredTotalOf(doc);
 
-  // 1) Fichiers tableurs avec en-têtes (une ligne par voyageur).
+  // 1) Spreadsheets with headers (one row per traveler).
   if (doc.format === "xlsx" || doc.format === "csv") {
     const t = bestTable(doc, warnings);
     if (t && t.people.length) {
@@ -70,7 +70,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
     }
   }
 
-  // 2) Lecture ligne à ligne : sections « Single / Double / Twin » puis une ligne par chambre.
+  // 2) Line by line: "Single / Double / Twin" sections, then one line per room.
   const people: ParsedPerson[] = [];
   let section: RoomTypeCode | null = null;
   let roomN = 0;
@@ -86,7 +86,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
     const found = findPeopleInText(text);
 
     if (found.length === 0) {
-      // Tour leader seul (« 003 | TL »)
+      // Tour leader alone ("003 | TL")
       const noNum = row.cells.filter((c) => !/^\d{1,4}[.)]?$/.test(c));
       if (noNum.length && noNum.length <= 2 && isTourLeaderOnly(noNum[0])) {
         roomN++;
@@ -99,7 +99,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
         lastRoom = [p];
         continue;
       }
-      // Dates de naissance sur la ligne suivante : « (09/02/1953) »
+      // Birth dates on the next line: "(09/02/1953)"
       if (lastRoom.length && row.cells.every((c) => /^\(?\s*\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\s*\)?$/.test(c))) {
         const missing = lastRoom.filter((p) => !p.birthDate);
         row.cells.forEach((c, i) => {
@@ -108,7 +108,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
         });
         continue;
       }
-      // Suite d'un nom coupé sur deux lignes
+      // Continuation of a name split over two lines
       if (lastRoom.length && /^[\p{L}' -]{2,40}$/u.test(plain) && !detectRoomType(plain)) {
         const last = lastRoom[lastRoom.length - 1];
         if (!last.firstName) {
@@ -116,7 +116,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
           continue;
         }
       }
-      // En-tête de section
+      // Section header
       if (plain.length <= 70) {
         const t = detectRoomType(plain);
         if (t === "ambiguous") section = null;
@@ -126,7 +126,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
       continue;
     }
 
-    // Ligne de chambre
+    // Room line
     roomN++;
     const ref = `r${roomN}`;
     const dep = findDeparture(text);
@@ -149,14 +149,14 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
   }
 
   if (people.length === 0) {
-    // Dernier recours : un tableau avec en-têtes (docx / PDF en colonnes)
+    // Last resort: a table with headers (docx / column-laid-out PDF)
     const t = bestTable(doc, warnings);
     if (t?.people.length) return finish("rooming", groupTabularRooms(t.people, warnings), warnings, { declaredTotal });
   }
   return finish("rooming", people, warnings, { declaredTotal });
 }
 
-/** Regroupe en chambres les voyageurs lus depuis un tableau (n° de chambre ou type + ordre). */
+/** Groups travelers read from a table into rooms (room number, or type + order). */
 function groupTabularRooms(people: ParsedPerson[], warnings: string[]): ParsedPerson[] {
   const anyRef = people.some((p) => p.roomRef);
   let n = 0;
@@ -181,7 +181,7 @@ function groupTabularRooms(people: ParsedPerson[], warnings: string[]): ParsedPe
     }
     prev = p;
   }
-  // Type déduit du nombre d'occupants quand il manque
+  // Type inferred from the number of occupants when missing
   const counts = new Map<string, number>();
   for (const p of people) if (p.roomRef) counts.set(p.roomRef, (counts.get(p.roomRef) ?? 0) + 1);
   for (const p of people) if (p.roomRef && !p.roomType) p.roomType = roomTypeFromCount(counts.get(p.roomRef)!);
@@ -197,7 +197,7 @@ export function parseApis(doc: ExtractedDoc): ParseResult {
   const warnings: string[] = [];
   const t = bestTable(doc, warnings);
   if (t?.people.length) return finish("apis", t.people, warnings, { declaredTotal: declaredTotalOf(doc) });
-  // Pas de tableau reconnu : on récupère au moins les noms.
+  // No table recognized: at least recover the names.
   const people = doc.rows.flatMap((r) => findPeopleInText(joinCells(r.cells)));
   if (people.length) warnings.push("Colonnes non reconnues : seuls les noms ont été lus. Utilisez la lecture IA pour les pièces d'identité.");
   return finish("apis", people, warnings, { declaredTotal: declaredTotalOf(doc) });
@@ -233,7 +233,7 @@ export function parseExcursion(doc: ExtractedDoc): ParseResult {
       }
     }
   }
-  // Sur une liste d'excursion, la « ville » est celle du client, pas un départ.
+  // On an excursion list, "ville" is the client's home town, not a departure city.
   people = people.map((p) => ({ ...p, departureCity: null, roomRef: null, roomType: null }));
   return finish("excursion", people, warnings, { excursionName, declaredTotal: declaredTotalOf(doc) });
 }

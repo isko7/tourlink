@@ -19,7 +19,7 @@ export interface Actor {
   agencyName: string | null;
   agencyShortName: string | null;
   agencyColor: string | null;
-  /** Super-admin ou utilisateur d'une agence master. */
+  /** Super admin or user of a master agency. */
   isMaster: boolean;
   isSuperadmin: boolean;
 }
@@ -32,7 +32,7 @@ export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
   await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
-  // Nettoyage opportuniste des sessions expirées de cet utilisateur
+  // Opportunistic cleanup of this user's expired sessions
   await db.delete(sessions).where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())));
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -50,7 +50,7 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
-/** Utilisateur connecté (mis en cache pour la durée de la requête), ou null. */
+/** Signed-in user (cached for the duration of the request), or null. */
 export const getActor = cache(async (): Promise<Actor | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -91,7 +91,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   };
 });
 
-/** Exige une session valide (redirige vers la connexion sinon). */
+/** Requires a valid session (redirects to login otherwise). */
 export async function requireActor(): Promise<Actor> {
   const actor = await getActor();
   if (!actor) redirect("/login");

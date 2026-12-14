@@ -22,7 +22,7 @@ interface Analysis {
 }
 
 const DEPARTURE_CITIES = ["PARIS", "NANTES", "LYON", "TOULOUSE", "BORDEAUX", "MARSEILLE", "NICE", "LILLE", "BREST", "RENNES"];
-/** Limite de Vercel pour le corps d'une requête (4,5 Mo), avec une marge. */
+/** Vercel request body limit (4.5 MB), with some margin. */
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const ACCEPT = ".pdf,.docx,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp";
 const HELP: Record<Kind, string> = {
@@ -47,7 +47,7 @@ export function ImportModal({
 }) {
   const router = useRouter();
   const { me } = data;
-  // Chaque agence importe en son nom ; seul le super-admin (sans agence) choisit.
+  // Each agency imports on its own behalf; only the super admin (no agency) picks one.
   const defaultAgency = me.isSuperadmin ? data.agencies[0]?.id ?? "" : me.agencyId ?? "";
   const [agencyId, setAgencyId] = useState(defaultAgency);
   const [excId, setExcId] = useState(excursionId ?? data.excursions[0]?.id ?? "");
@@ -154,7 +154,7 @@ export function ImportModal({
     return c;
   }, [plan, excluded]);
 
-  // Numérotation lisible des chambres (r1, g2, ai5… → 1, 2, 3)
+  // Human-friendly room numbers (r1, g2, ai5… → 1, 2, 3)
   const roomNumbers = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of people) if (p.roomRef && !m.has(p.roomRef)) m.set(p.roomRef, m.size + 1);

@@ -1,14 +1,14 @@
 /**
- * Normalisation des valeurs extraites des documents des agences :
- * civilités, noms, dates, genres, nationalités, pièces d'identité.
- * Module pur (aucune dépendance serveur) : testable et utilisable côté client.
+ * Normalization of values extracted from agency documents:
+ * titles, names, dates, genders, nationalities, identity documents.
+ * Pure module (no server dependency): testable and usable client-side.
  */
 
 export type Civility = "Mr" | "Mme" | "Mlle" | "Enf";
 export type Gender = "H" | "F";
 
 /* ------------------------------------------------------------------ */
-/* Texte                                                               */
+/* Text                                                                */
 /* ------------------------------------------------------------------ */
 
 export function stripAccents(s: string): string {
@@ -19,7 +19,7 @@ export function cleanSpaces(s: string | null | undefined): string {
   return (s ?? "").replace(/[   \t\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim();
 }
 
-/** Version comparable d'un libellé : sans accents, minuscules, ponctuation réduite. */
+/** Comparable form of a label: no accents, lowercase, reduced punctuation. */
 export function normLabel(s: string): string {
   return stripAccents(cleanSpaces(s))
     .toLowerCase()
@@ -29,7 +29,7 @@ export function normLabel(s: string): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Civilités                                                            */
+/* Titles (civility)                                                   */
 /* ------------------------------------------------------------------ */
 
 const CIVILITY_MAP: Record<string, Civility> = {
@@ -52,7 +52,7 @@ const CIVILITY_MAP: Record<string, Civility> = {
   enfant: "Enf",
 };
 
-/** Civilités reconnues dans un texte libre (le « M » seul est volontairement exclu : trop ambigu). */
+/** Titles recognized in free text (a bare "M" is deliberately excluded: too ambiguous). */
 export const CIVILITY_PATTERN =
   "(?:Monsieur|Madame|Mademoiselle|Mister|Mme\\.?|Mlle\\.?|Mrs\\.?|Mr\\.?|Ms\\.?|Miss|M\\.|Enf\\.?|CHD|Mstr)";
 
@@ -76,7 +76,7 @@ export function civilityFromGender(g: Gender | null | undefined): Civility | nul
 }
 
 /* ------------------------------------------------------------------ */
-/* Genre                                                                */
+/* Gender                                                               */
 /* ------------------------------------------------------------------ */
 
 export function normGender(raw: string | null | undefined): Gender | null {
@@ -88,7 +88,7 @@ export function normGender(raw: string | null | undefined): Gender | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* Noms                                                                 */
+/* Names                                                                */
 /* ------------------------------------------------------------------ */
 
 const PARTICLES = new Set([
@@ -101,15 +101,15 @@ function isUpperWord(w: string): boolean {
   return letters.length > 0 && letters === letters.toUpperCase() && letters !== letters.toLowerCase();
 }
 
-/** Mise en forme homogène d'un nom de famille (majuscules) ou d'un prénom (tel quel en majuscules). */
+/** Consistent formatting of a last name or first name (uppercase). */
 export function upperName(s: string | null | undefined): string {
   return cleanSpaces(s).toUpperCase();
 }
 
 /**
- * Sépare « NOM Prénom » en nom / prénom.
- * - Casse mixte (« LE BIHAN Francine ») : les mots en majuscules forment le nom.
- * - Tout en majuscules (« LE BAHER JEANNINE ») : premier mot (plus ses particules) = nom.
+ * Splits "LASTNAME Firstname" into last name / first name.
+ * - Mixed case ("LE BIHAN Francine"): the uppercase words form the last name.
+ * - All uppercase ("LE BAHER JEANNINE"): first word (plus its particles) = last name.
  */
 export function splitFullName(raw: string): { lastName: string; firstName: string } {
   const words = cleanSpaces(raw)
@@ -124,11 +124,11 @@ export function splitFullName(raw: string): { lastName: string; firstName: strin
     const last: string[] = [];
     const first: string[] = [];
     let i = 0;
-    // Les mots en majuscules en tête forment le nom ; le reste est le prénom.
+    // Leading uppercase words form the last name; the rest is the first name.
     while (i < words.length && isUpperWord(words[i])) last.push(words[i++]);
     while (i < words.length) first.push(words[i++]);
     if (last.length === 0) {
-      // « Prénom NOM » : nom en fin de chaîne
+      // "Firstname LASTNAME": last name at the end
       const tail: string[] = [];
       while (first.length > 1 && isUpperWord(first[first.length - 1])) tail.unshift(first.pop()!);
       if (tail.length) return { lastName: tail.join(" "), firstName: first.join(" ") };
@@ -140,11 +140,11 @@ export function splitFullName(raw: string): { lastName: string; firstName: strin
 
   let n = 1;
   while (n < words.length - 1 && PARTICLES.has(words[n - 1].toUpperCase().replace(/'$/, "'"))) n++;
-  // « D'ARTAGNAN » est un seul mot ; « LE MEN » prend deux mots.
+  // "D'ARTAGNAN" is a single word; "LE MEN" takes two words.
   return { lastName: words.slice(0, n).join(" "), firstName: words.slice(n).join(" ") };
 }
 
-/** Mots normalisés d'un nom (sans accents, tirets et apostrophes comme séparateurs). */
+/** Normalized words of a name (no accents; hyphens and apostrophes act as separators). */
 export function nameTokens(...parts: (string | null | undefined)[]): string[] {
   return stripAccents(parts.filter(Boolean).join(" "))
     .toUpperCase()
@@ -153,7 +153,7 @@ export function nameTokens(...parts: (string | null | undefined)[]): string[] {
     .filter((t) => t.length > 0);
 }
 
-/** Clé de rapprochement : mots du nom et du prénom triés. « BROCHER Jean-Jacques » = « BROCHER JEAN JACQUES ». */
+/** Matching key: sorted words of last and first name. "BROCHER Jean-Jacques" = "BROCHER JEAN JACQUES". */
 export function matchKey(lastName: string, firstName: string): string {
   return nameTokens(lastName, firstName).sort().join(" ");
 }
@@ -197,7 +197,7 @@ function expandYear(y: number, kind: DateKind): number {
   return 2000 + y;
 }
 
-/** Convertit une date (texte FR, ISO, numéro de série Excel, objet Date) en AAAA-MM-JJ. */
+/** Converts a date (French text, ISO, Excel serial number, Date object) to YYYY-MM-DD. */
 export function normDate(raw: unknown, kind: DateKind = "any"): string | null {
   if (raw == null || raw === "") return null;
   if (raw instanceof Date) {
@@ -205,7 +205,7 @@ export function normDate(raw: unknown, kind: DateKind = "any"): string | null {
     return iso(raw.getUTCFullYear(), raw.getUTCMonth() + 1, raw.getUTCDate());
   }
   if (typeof raw === "number") {
-    // Numéro de série Excel (jours depuis 1899-12-30)
+    // Excel serial number (days since 1899-12-30)
     if (raw > 1000 && raw < 80000) {
       const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(raw) * 86400000);
       return normDate(dt, kind);
@@ -223,7 +223,7 @@ export function normDate(raw: unknown, kind: DateKind = "any"): string | null {
   return null;
 }
 
-/** AAAA-MM-JJ → JJ/MM/AAAA */
+/** YYYY-MM-DD → DD/MM/YYYY */
 export function frDate(isoDate: string | null | undefined): string {
   if (!isoDate) return "";
   const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -233,7 +233,7 @@ export function frDate(isoDate: string | null | undefined): string {
 export const DATE_RE = /\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/;
 
 /* ------------------------------------------------------------------ */
-/* Nationalités                                                         */
+/* Nationalities                                                        */
 /* ------------------------------------------------------------------ */
 
 const NATIONALITIES: Record<string, string> = {
@@ -267,7 +267,7 @@ export function normNationality(raw: string | null | undefined): string | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* Pièces d'identité                                                    */
+/* Identity documents                                                   */
 /* ------------------------------------------------------------------ */
 
 export function normDocType(raw: string | null | undefined): "P" | "I" | null {
@@ -278,20 +278,20 @@ export function normDocType(raw: string | null | undefined): "P" | "I" | null {
   return null;
 }
 
-/** « P 19IA21212 » → { type: "P", number: "19IA21212" } */
+/** "P 19IA21212" → { type: "P", number: "19IA21212" } */
 export function splitDocField(raw: string | null | undefined): { type: "P" | "I" | null; number: string | null } {
   const s = cleanSpaces(raw);
   if (!s) return { type: null, number: null };
   const m = s.match(/^(P|PP|PPT|PASS(?:EPORT)?|I|ID|CI|CNI)\s*[:\-]?\s+([A-Z0-9][A-Z0-9 ]{4,})$/i);
   if (m) return { type: normDocType(m[1]), number: m[2].replace(/\s+/g, "").toUpperCase() };
-  // Passeport français (2 chiffres, 2 lettres, 5 chiffres) collé à la lettre du type : « P19IA21212 »
+  // French passport (2 digits, 2 letters, 5 digits) glued to the type letter: "P19IA21212"
   const fr = s.replace(/\s+/g, "").match(/^([PI])(\d{2}[A-Z]{2}\d{5})$/i);
   if (fr) return { type: normDocType(fr[1]), number: fr[2].toUpperCase() };
   return { type: null, number: s.replace(/\s+/g, "").toUpperCase() };
 }
 
 /* ------------------------------------------------------------------ */
-/* Villes de départ / statut de vente                                   */
+/* Departure cities / sale status                                      */
 /* ------------------------------------------------------------------ */
 
 export function normCity(raw: string | null | undefined): string | null {

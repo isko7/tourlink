@@ -20,51 +20,52 @@ export function aiAvailable(): boolean {
 }
 
 const PersonSchema = z.object({
-  civility: z.string().nullable().describe("Mr, Mme, Mlle ou Enf"),
-  last_name: z.string().describe("Nom de famille en MAJUSCULES"),
-  first_name: z.string().describe("Prénom(s)"),
+  civility: z.string().nullable().describe("Mr, Mme, Mlle or Enf"),
+  last_name: z.string().describe("Last name in UPPERCASE"),
+  first_name: z.string().describe("First name(s)"),
   maiden_name: z.string().nullable(),
-  gender: z.enum(["H", "F"]).nullable(),
-  birth_date: z.string().nullable().describe("AAAA-MM-JJ"),
+  gender: z.enum(["H", "F"]).nullable().describe("H = male, F = female"),
+  birth_date: z.string().nullable().describe("YYYY-MM-DD"),
   birth_place: z.string().nullable(),
-  nationality: z.string().nullable().describe("Code pays ISO alpha-2, ex. FR"),
-  doc_type: z.enum(["P", "I"]).nullable().describe("P = passeport, I = carte d'identité"),
+  nationality: z.string().nullable().describe("ISO 3166 alpha-2 country code, e.g. FR"),
+  doc_type: z.enum(["P", "I"]).nullable().describe("P = passport, I = national identity card"),
   doc_number: z.string().nullable(),
-  doc_issue_date: z.string().nullable().describe("AAAA-MM-JJ"),
-  doc_expiry_date: z.string().nullable().describe("AAAA-MM-JJ"),
+  doc_issue_date: z.string().nullable().describe("YYYY-MM-DD"),
+  doc_expiry_date: z.string().nullable().describe("YYYY-MM-DD"),
   doc_issue_place: z.string().nullable(),
   departure_city: z.string().nullable(),
   is_tour_leader: z.boolean(),
-  room_number: z.number().int().nullable().describe("Même numéro pour les personnes partageant une chambre"),
+  room_number: z.number().int().nullable().describe("Same number for people sharing a room"),
   room_type: z.enum(["single", "double", "twin", "triple", "quad", "other"]).nullable(),
 });
 
 const ResultSchema = z.object({
   people: z.array(PersonSchema),
   excursion_name: z.string().nullable(),
-  declared_total: z.number().int().nullable().describe("Nombre total de personnes annoncé par le document"),
-  notes: z.array(z.string()).describe("Points d'attention éventuels (en français, courts)"),
+  declared_total: z.number().int().nullable().describe("Total number of people stated by the document"),
+  notes: z.array(z.string()).describe("Short points of attention for the user, written in French"),
 });
 
 const KIND_INSTRUCTIONS: Record<ImportKindCode, string> = {
   rooming:
-    "Le document est une ROOMING LIST (répartition des chambres). Chaque ligne ou bloc de la liste est une chambre : " +
-    "donne le même room_number à toutes les personnes d'une même chambre, et le room_type (single = individuelle, " +
-    "double = grand lit, twin = deux lits, triple, quad). Relève la ville de départ si elle est indiquée.",
+    "The document is a ROOMING LIST (room allocation). Each line or block of the list is one room: " +
+    "give the same room_number to everyone in the same room, and set room_type (single = individual room, " +
+    "double = one large bed, twin = two beds, triple, quad). Record the departure city when it is given.",
   apis:
-    "Le document est une liste APIS (identité des passagers pour la compagnie aérienne). Relève pour chaque personne " +
-    "l'état civil complet et la pièce d'identité (type, numéro, dates d'émission et d'expiration, lieu d'émission).",
+    "The document is an APIS list (passenger identity data for the airline). For each person, record the full " +
+    "civil status and the identity document (type, number, issue and expiry dates, place of issue).",
   excursion:
-    "Le document est une liste d'inscrits à une EXCURSION. Relève chaque personne inscrite et le nom de l'excursion.",
+    "The document is a list of people signed up for an EXCURSION. Record each person and the excursion name.",
 };
 
 const SYSTEM =
-  "Tu extrais des listes de voyageurs à partir de documents d'agences de voyage françaises, pour les fusionner " +
-  "dans un dossier de groupe. Recopie les noms exactement, sans les traduire ni les corriger. Les noms de famille " +
-  "sont souvent en majuscules et placés avant le prénom. Ignore les en-têtes, adresses d'agence, totaux et légendes. " +
-  "Un « TL » ou « Tour Leader » est l'accompagnateur : is_tour_leader = true (son nom peut être vide). " +
-  "Les dates sont au format français JJ/MM/AAAA dans les documents : convertis-les en AAAA-MM-JJ. " +
-  "Laisse un champ à null s'il n'apparaît pas dans le document plutôt que de le deviner.";
+  "You extract traveler lists from French travel agency documents so they can be merged into a group file. " +
+  "Copy names exactly, without translating or correcting them. Last names are often uppercase and placed before " +
+  "the first name. Ignore headers, agency addresses, totals and legends. " +
+  "\"TL\" or \"Tour Leader\" denotes the tour leader: set is_tour_leader = true (the name may be empty). " +
+  "Dates in the documents use the French DD/MM/YYYY format: convert them to YYYY-MM-DD. " +
+  "Leave a field null when it does not appear in the document rather than guessing it. " +
+  "Write the notes in French, as they are shown to French-speaking users.";
 
 function mediaTypeFor(fileName: string): "image/png" | "image/jpeg" | "image/webp" | "image/gif" {
   const ext = fileName.toLowerCase().split(".").pop();
@@ -74,7 +75,7 @@ function mediaTypeFor(fileName: string): "image/png" | "image/jpeg" | "image/web
   return "image/jpeg";
 }
 
-/** Lecture d'un document par Claude (PDF natif ou scanné, photo, ou texte déjà extrait). */
+/** Reads a document with Claude (native or scanned PDF, photo, or already extracted text). */
 export async function parseWithAi(
   kind: ImportKindCode,
   buf: Buffer,

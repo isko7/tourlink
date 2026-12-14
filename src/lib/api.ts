@@ -5,7 +5,7 @@ import { ForbiddenError, NotFoundError } from "@/lib/auth/permissions";
 import { getActor, type Actor } from "@/lib/auth/session";
 import { UnsupportedFileError } from "@/lib/parsing/extract";
 
-/** Enveloppe commune des routes d'API : session obligatoire, erreurs métier en JSON. */
+/** Common API route wrapper: session required, domain errors returned as JSON. */
 export function apiHandler<C>(fn: (req: Request, ctx: C, actor: Actor) => Promise<Response>) {
   return async (req: Request, ctx: C) => {
     const actor = await getActor();

@@ -9,7 +9,7 @@ import { createSession, destroySession, requireActor } from "@/lib/auth/session"
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
-// Hash factice : le temps de réponse est le même que l'e-mail existe ou non.
+// Dummy hash: response time is the same whether or not the email exists.
 const DUMMY_HASH = "$2b$12$rJFAg.zwT8y.I4kz0IesbuDcTlpuxSdqNBaqMYcU.z3xuMsRX3plq";
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {

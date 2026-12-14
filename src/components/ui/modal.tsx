@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { cn } from "./cn";
 
-/** Fenêtre modale basée sur <dialog> (focus, Échap et accessibilité natifs). */
+/** Modal built on <dialog> (native focus handling, Escape key and accessibility). */
 export function Modal({
   open,
   onClose,

@@ -12,7 +12,7 @@ import { travelerName, type WorkspaceData } from "./types";
 type RoomType = Room["type"];
 
 export function RoomModal({ open, onClose, data, room }: { open: boolean; onClose: () => void; data: WorkspaceData; room: Room | null }) {
-  // Nouvelle chambre : agence de l'utilisateur (choix libre pour le super-admin) ; chambre existante : son agence.
+  // New room: the user's agency (free choice for the super admin); existing room: its own agency.
   const defaultAgency = room?.agencyId ?? (data.me.isSuperadmin ? data.agencies[0]?.id : data.me.agencyId) ?? "";
   const [agencyId, setAgencyId] = useState(defaultAgency);
   const [type, setType] = useState<RoomType>(room?.type ?? "double");
@@ -22,7 +22,7 @@ export function RoomModal({ open, onClose, data, room }: { open: boolean; onClos
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  // Occupants possibles : voyageurs de l'agence sans chambre, ou déjà dans cette chambre.
+  // Possible occupants: agency travelers without a room, or already in this room.
   const candidates = useMemo(
     () => data.travelers.filter((t) => t.agencyId === agencyId && (!t.roomId || t.roomId === room?.id || !data.rooms.some((r) => r.id === t.roomId))),
     [data.travelers, data.rooms, agencyId, room],

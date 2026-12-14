@@ -41,7 +41,7 @@ export async function listTrips(
   const page = Math.max(1, opts.page ?? 1);
   const cond = where.length ? and(...where) : undefined;
   const me = actor.agencyId ?? "00000000-0000-0000-0000-000000000000";
-  // Référence explicite à la table externe (Drizzle omet le préfixe dans un select mono-table).
+  // Explicit outer-table reference (Drizzle drops the table prefix in single-table selects).
   const tripId = sql.raw(`"trips"."id"`);
 
   const [rows, [{ count }]] = await Promise.all([
@@ -72,7 +72,7 @@ export async function listTrips(
   return { items: rows, total: count };
 }
 
-/** Tout ce qu'il faut pour afficher un dossier (filtré selon l'agence si l'utilisateur n'est pas master). */
+/** Everything needed to display a trip (filtered by agency when the user is not a master). */
 export async function loadTripView(actor: Actor, tripId: string) {
   const own = actor.isMaster ? null : actor.agencyId;
   const tFilter = own ? and(eq(travelers.tripId, tripId), eq(travelers.agencyId, own)) : eq(travelers.tripId, tripId);

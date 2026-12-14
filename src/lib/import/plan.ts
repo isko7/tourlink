@@ -1,7 +1,7 @@
 import { matchKey, nameTokens } from "@/lib/parsing/normalize";
 import type { ImportKindCode, ParsedPerson } from "@/lib/parsing/types";
 
-/** Voyageur existant, réduit à ce qui sert au rapprochement. */
+/** Existing traveler, reduced to what matching needs. */
 export interface ExistingTraveler {
   id: string;
   agencyId: string;
@@ -18,21 +18,21 @@ export interface PlannedRow {
   index: number;
   action: RowAction;
   travelerId: string | null;
-  /** Comment la personne a été reconnue (affiché dans l'aperçu). */
+  /** How the person was recognized (shown in the preview). */
   matchedBy: "name" | "partial" | "birthdate" | "tourleader" | null;
 }
 
 export interface ImportPlan {
   rows: PlannedRow[];
-  /** Voyageurs de l'agence absents du fichier, supprimés si l'option est active. */
+  /** Agency travelers missing from the file, deleted when the option is on. */
   deletions: { id: string; name: string }[];
 }
 
 export interface PlanOptions {
   kind: ImportKindCode;
-  /** Supprimer les voyageurs de l'agence absents du fichier (rooming : oui par défaut). */
+  /** Delete agency travelers missing from the file (rooming: on by default). */
   removeMissing: boolean;
-  /** Lignes décochées dans l'aperçu. */
+  /** Rows unchecked in the preview. */
   excluded?: Set<number>;
 }
 
@@ -46,11 +46,11 @@ function fullName(t: { lastName: string; firstName: string; isTourLeader?: boole
 }
 
 /**
- * Rapproche les personnes d'un fichier des voyageurs existants.
- * 1. même nom + prénom (mots triés, sans accents ni tirets)
- * 2. un nom inclus dans l'autre (prénom composé incomplet, nom de jeune fille ajouté) s'il n'y a qu'un candidat
- * 3. même nom de famille + même date de naissance
- * Un voyageur existant n'est rapproché qu'une fois.
+ * Matches the people in a file against existing travelers.
+ * 1. same last + first name (sorted words, no accents or hyphens)
+ * 2. one name contained in the other (incomplete compound first name, added maiden name) when there is a single candidate
+ * 3. same last name + same birth date
+ * An existing traveler is matched at most once.
  */
 export function planImport(existing: ExistingTraveler[], people: ParsedPerson[], opts: PlanOptions): ImportPlan {
   const used = new Set<string>();
@@ -97,7 +97,7 @@ export function planImport(existing: ExistingTraveler[], people: ParsedPerson[],
 
   const rows: PlannedRow[] = people.map((p, index) => {
     const m = match(p);
-    // Une ligne décochée est ignorée, mais le voyageur reconnu n'est pas supprimé pour autant.
+    // An unchecked row is skipped, but the matched traveler is not deleted because of it.
     const action: RowAction = opts.excluded?.has(index) ? "skip" : m.id ? "update" : "create";
     return { index, action, travelerId: m.id, matchedBy: m.by };
   });
@@ -106,7 +106,7 @@ export function planImport(existing: ExistingTraveler[], people: ParsedPerson[],
   const deletions = opts.removeMissing
     ? existing
         .filter((e) => !used.has(e.id))
-        // Le tour leader n'est retiré que si le fichier en contient un.
+        // The tour leader is only removed when the file contains one.
         .filter((e) => !e.isTourLeader || fileHasTourLeader)
         .map((e) => ({ id: e.id, name: fullName(e) }))
     : [];
