@@ -6,6 +6,7 @@ import { loadTripFor, managesTrip, NotFoundError } from "@/lib/auth/permissions"
 import { requireActor } from "@/lib/auth/session";
 import { loadTripView } from "@/lib/data/trips";
 import { aiAvailable } from "@/lib/parsing/ai";
+import { purgeDateFor, retentionMonths } from "@/lib/retention";
 import { TripWorkspace } from "@/components/trips/workspace";
 import type { Tab } from "@/components/trips/types";
 
@@ -60,7 +61,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         },
         me: { manages, agencyId: actor.agencyId, isSuperadmin: actor.isSuperadmin },
         createdBy: creator?.name ?? null,
-        agencies: view.agencies,
+        // The user's own agency first: its clients lead every list (APIS, rooming, excursions).
+        agencies: [...view.agencies].sort((a, b) => Number(b.id === actor.agencyId) - Number(a.id === actor.agencyId)),
         otherAgencies: others,
         travelers: view.travelers,
         rooms: view.rooms,
@@ -68,6 +70,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         totals: view.totals,
         imports: view.imports,
         aiAvailable: aiAvailable(),
+        retention: { purgeDate: purgeDateFor(trip.endDate), months: retentionMonths(), purgedAt: trip.identityPurgedAt },
       }}
     />
   );

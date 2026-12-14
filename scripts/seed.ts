@@ -10,10 +10,11 @@ import postgres from "postgres";
 import * as schema from "../src/db/schema";
 
 const DEMO_AGENCIES = [
-  { name: "Simplon Voyages", shortName: "SIMPLON", isMaster: true, color: "9CC2E5", defaultDeparture: "PARIS" },
-  { name: "Richou Voyages", shortName: "RICHOU", isMaster: true, color: "A8D08D", defaultDeparture: "NANTES" },
-  { name: "Jacqueson Voyages", shortName: "JACQUESON", isMaster: false, color: "F4B083", defaultDeparture: "PARIS" },
-  { name: "Périer Voyages", shortName: "PERIER", isMaster: false, color: "F6C3FF", defaultDeparture: "PARIS" },
+  // Fictional agencies, for local testing only.
+  { name: "Agence Alpha", shortName: "ALPHA", isMaster: true, color: "9CC2E5", defaultDeparture: null },
+  { name: "Agence Bravo", shortName: "BRAVO", isMaster: true, color: "A8D08D", defaultDeparture: null },
+  { name: "Agence Charlie", shortName: "CHARLIE", isMaster: false, color: "F4B083", defaultDeparture: null },
+  { name: "Agence Delta", shortName: "DELTA", isMaster: false, color: "F6C3FF", defaultDeparture: null },
 ];
 
 async function main() {

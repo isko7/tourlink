@@ -34,8 +34,9 @@ export const GET = apiHandler<{ params: Promise<{ id: string }> }>(async (req, c
   const type = url.searchParams.get("type");
   const format = url.searchParams.get("format") ?? "xlsx";
   const excursionId = url.searchParams.get("excursionId") ?? "all";
-  // Agencies that do not manage the trip only export their own clients.
-  const data = await loadExportData(id, visibleAgencyFilter(actor, trip));
+  // Rooming lists and excursions hold no identity details: everyone exports the whole trip.
+  // APIS holds identity details: agencies that do not manage the trip only export their own clients.
+  const data = await loadExportData(id, type === "apis" ? visibleAgencyFilter(actor, trip) : null);
   const day = new Date().toISOString().slice(0, 10).split("-").reverse().join(".");
   const base = slug(data.trip.name);
 

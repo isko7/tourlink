@@ -19,21 +19,27 @@ The user interface is in French (it is used by French agencies); the code and do
 
 ### Roles
 
-A master agency can create trips, and it **manages only the trips it created**: there it sees every client and edits the trip, its agencies and its excursions. On a trip created by another agency, it is a regular participant. Agencies do not see which other agencies are masters; every trip shows which agency created it.
+Only the super admin creates or deletes agencies and grants an agency the right to create trips ("master"). The master status is visible to the super admin only. Agency admins edit their own agency (name, label, color, usual departure city); the trip-creation right is shown to them read-only and is never taken from their form.
+
+A master agency manages **only the trips it created**: there it sees every client and edits the trip, its agencies and its excursions. On any other trip it is a regular participant. Every trip shows which agency created it, and master agencies can narrow the trip list to the ones they created.
+
+On a trip it does not manage, an agency sees every traveler's name, room, departure and excursions, but other agencies' identity details (birth date and place, nationality, maiden name, identity document, notes) are masked on the server: filled values show as "•••", empty ones stay empty.
 
 | Action | Super admin | Creating agency (on its trip) | Any other participating agency |
 |---|:-:|:-:|:-:|
-| Manage agencies | ✓ | | |
+| Create / delete agencies, grant the trip-creation right | ✓ | | |
+| Edit its own agency | | admin | admin |
 | Manage users | all | admin: own agency | admin: own agency |
-| Create a trip | ✓ (picks the creating master agency) | master agencies | |
+| Create a trip | ✓ (picks the creating agency) | if allowed to create trips | |
 | Edit the trip, its agencies and excursions | ✓ | ✓ | |
 | See the trip | all | ✓ | when linked to it |
-| See travelers | all | all | its own + trip total |
+| See travelers, rooms, departures, excursions | all | all | all |
+| See identity details | all | all | its own clients only |
 | Import a file | on behalf of the chosen agency | on its own behalf | on its own behalf |
 | Manual entry (traveler, room) | for the chosen agency | attached to its agency | attached to its agency |
-| Edit / delete rows | all | all | its own |
-| Manage excursion sign-ups | all | all | its own |
-| Exports | merged | merged | its own data |
+| Edit / delete rows, excursion sign-ups | all | all | its own |
+| Rooming list and excursion exports | whole trip | whole trip | whole trip |
+| APIS export | whole trip | whole trip | its own clients |
 
 When a trip is created, every active agency is checked as a participant by default. The departure column of the rooming list appears automatically as soon as travelers leave from at least two different cities.
 
@@ -78,6 +84,8 @@ npm run dev                         # http://localhost:3000
 | `ANTHROPIC_API_KEY` | Enables AI reading as a last resort. Optional: scans and photos are already read by the free OCR. |
 | `ANTHROPIC_MODEL` | Model used for AI reading (default `claude-opus-5-5`). |
 | `MAX_UPLOAD_MB` | Max size of an imported file (default 4, imposed by Vercel). |
+| `DATA_RETENTION_MONTHS` | Months after a trip's return date before travelers' identity details are wiped (default 3). |
+| `CRON_SECRET` | Secret Vercel Cron sends to the daily retention job (`/api/cron/purge`). Required on Vercel. |
 
 ### Scripts
 
@@ -88,6 +96,7 @@ npm run dev                         # http://localhost:3000
 | `npm run typecheck` / `lint` | TypeScript and ESLint checks. |
 | `npm run db:generate` | Generates a migration after editing `src/db/schema.ts`. |
 | `npm run db:migrate` / `db:seed` / `db:studio` | Migrations, initial data, database browser. |
+| `npm run db:purge` | Runs the GDPR retention job by hand. |
 
 ## Deployment (Vercel) and dev / prod environments
 
@@ -106,7 +115,8 @@ One-time setup:
 3. **Settings → Environment Variables**:
    - `DATABASE_URL`: *pooled* URL of the production database, checked for **Production** only; URL of the dev branch, checked for **Preview**;
    - `ANTHROPIC_API_KEY` (and `ANTHROPIC_MODEL` if needed): Production and Preview;
-   - `MAX_UPLOAD_MB=4`.
+   - `MAX_UPLOAD_MB=4`;
+   - `CRON_SECRET`: a long random string (Production and Preview), required by the daily retention job.
 4. **Settings → Domains**: your domain on `main`, a subdomain (e.g. `dev.`) attached to the `dev` branch.
 5. Create the super admin of each database from your machine:
    `DATABASE_URL=<url> SEED_SUPERADMIN_EMAIL=... SEED_SUPERADMIN_PASSWORD=... npm run db:seed`
@@ -117,6 +127,15 @@ Vercel constraints handled:
 - requests capped at 4.5 MB: imports limited to 4 MB per file (explicit message above that);
 - the analysis route gets 300 s (AI reading of large documents);
 - `secure` session cookies in production (HTTPS provided by Vercel).
+
+## Personal data (GDPR)
+
+- Hosting in the EU (Neon in Frankfurt, Vercel functions in `fra1`); original files are never stored; OCR runs inside the app.
+- Other agencies' identity details are masked on the server (see Roles).
+- **Retention**: a daily Vercel Cron job (`vercel.json` → `/api/cron/purge`, protected by `CRON_SECRET`) wipes travelers' identity details (birth date and place, nationality, maiden name, identity document, notes) `DATA_RETENTION_MONTHS` months after the trip's return date. Names, rooms and excursion sign-ups are kept. The trip screen shows the planned or completed purge date.
+- **Sign-in throttling**: 5 failed attempts for one email, or 20 from one IP, within 15 minutes block further attempts for 15 minutes.
+- Passwords are hashed with bcrypt; sessions are random tokens stored as SHA-256 hashes.
+- AI reading (optional) sends the document to Anthropic: disclose it to agencies or leave it disabled.
 
 ## Project structure
 

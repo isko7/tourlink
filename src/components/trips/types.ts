@@ -21,7 +21,8 @@ export interface WorkspaceData {
   agencies: WorkspaceAgency[];
   /** Active agencies not yet linked (offered for adding, masters only). */
   otherAgencies: { id: string; name: string }[];
-  travelers: Traveler[];
+  /** `masked`: another agency's traveler whose identity details are hidden (shown as MASK). */
+  travelers: (Traveler & { masked: boolean })[];
   rooms: Room[];
   excursions: (Excursion & { travelerIds: string[]; totalRegistered: number })[];
   totals: { pax: number; tl: number; byAgency: Record<string, { pax: number; tl: number }> };
@@ -38,6 +39,8 @@ export interface WorkspaceData {
     excursionName: string | null;
   }[];
   aiAvailable: boolean;
+  /** GDPR retention: date identity details are (or were) wiped, and when it happened. */
+  retention: { purgeDate: string; months: number; purgedAt: Date | null };
 }
 
 export type Tab = "rooming" | "travelers" | "excursions" | "agencies" | "history" | "settings";

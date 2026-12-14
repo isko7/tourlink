@@ -185,7 +185,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
   }
   p.lastName = upperName(p.lastName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
   p.firstName = upperName(p.firstName.replace(/\*+/g, "").replace(/-\s+/g, "-"));
-  // Skip total rows, subtitles and legends ("1 RICHOU + 6 SIMPLON")
+  // Skip total rows, subtitles and legends ("<n> <AGENCY> + <n> <AGENCY>")
   if (/^(total|sous[- ]total|soit)\b/i.test(p.lastName) || /\d/.test(p.lastName)) return null;
   if (cells.some((c) => /\b(tour[\s-]*leader|accompagnat(eur|rice))\b/i.test(c ?? ""))) p.isTourLeader = true;
   const hasName = /\p{L}{2}/u.test(`${p.lastName} ${p.firstName}`);

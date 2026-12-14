@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession, requireActor } from "@/lib/auth/session";
+import { blockedForMinutes, clearFailures, clientIp, recordFailure } from "@/lib/auth/throttle";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -17,9 +18,18 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   const next = String(form.get("next") ?? "/");
   if (!email || !password) return { error: "Renseignez votre e-mail et votre mot de passe." };
+  const ip = await clientIp();
+  const wait = await blockedForMinutes(email, ip);
+  if (wait > 0) {
+    return { error: `Trop de tentatives de connexion. Réessayez dans ${wait} minute${wait > 1 ? "s" : ""}.` };
+  }
   const user = await db.query.users.findFirst({ where: eq(sql`lower(${users.email})`, email), with: { agency: true } });
   const valid = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !valid) return { error: "E-mail ou mot de passe incorrect." };
+  if (!user || !valid) {
+    await recordFailure(email, ip);
+    return { error: "E-mail ou mot de passe incorrect." };
+  }
+  await clearFailures(email);
   if (!user.active || (user.agency && !user.agency.active)) return { error: "Ce compte est désactivé." };
   await createSession(user.id);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));

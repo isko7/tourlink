@@ -6,8 +6,35 @@ const STANDARD_FONTS = new Set(["Helvetica", "Helvetica-Bold", "Helvetica-Obliqu
 
 type Content = Record<string, unknown> | string | Content[];
 
+let fontsRegistered: Promise<void> | null = null;
+
+/**
+ * pdfkit (used by pdfmake) is bundled into the server code, so it cannot load its standard
+ * font metrics from its own package folder: they are imported and registered explicitly.
+ */
+function registerStandardFonts(): Promise<void> {
+  fontsRegistered ??= (async () => {
+    const [regular, bold, italic, boldItalic] = await Promise.all([
+      import("pdfkit/standard-fonts/Helvetica"),
+      import("pdfkit/standard-fonts/HelveticaBold"),
+      import("pdfkit/standard-fonts/HelveticaOblique"),
+      import("pdfkit/standard-fonts/HelveticaBoldOblique"),
+    ]);
+    // require() on purpose: pdfmake loads pdfkit's CommonJS build, and the fonts must be
+    // registered on that same instance (import() would resolve the separate ES build).
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { registerStdFonts } = require("pdfkit") as { registerStdFonts(...fonts: object[]): void };
+    registerStdFonts(regular.default, bold.default, italic.default, boldItalic.default);
+  })().catch((e) => {
+    fontsRegistered = null;
+    throw e;
+  });
+  return fontsRegistered;
+}
+
 /** pdfmake (standard Helvetica font: nothing to embed, generated in a few milliseconds). */
 async function render(docDefinition: Record<string, unknown>): Promise<Buffer> {
+  await registerStandardFonts();
   const pdfmake = (await import("pdfmake")).default as unknown as {
     addFonts(f: unknown): void;
     setUrlAccessPolicy?(cb: (url: string) => boolean): void;

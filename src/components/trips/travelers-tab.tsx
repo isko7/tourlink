@@ -36,13 +36,14 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
   const agencyById = useMemo(() => new Map(data.agencies.map((a) => [a.id, a])), [data.agencies]);
   const roomById = useMemo(() => new Map(data.rooms.map((r) => [r.id, r])), [data.rooms]);
 
+  const canEdit = (t: { agencyId: string }) => data.me.manages || t.agencyId === data.me.agencyId;
   const agencyOrder = useMemo(() => new Map(data.agencies.map((a, i) => [a.id, i])), [data.agencies]);
   const rows = useMemo(() => {
     const needle = q.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return data.travelers.filter((t) => {
       if (agencyFilter && t.agencyId !== agencyFilter) return false;
       const complete = t.birthDate && t.docNumber && t.docExpiryDate && t.nationality;
-      if (onlyIncomplete && (complete || t.isTourLeader)) return false;
+      if (onlyIncomplete && (complete || t.isTourLeader || t.masked)) return false;
       if (!needle) return true;
       return `${t.lastName} ${t.firstName} ${t.maidenName ?? ""} ${t.docNumber ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(needle);
     }).sort(
@@ -53,8 +54,9 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
     );
   }, [data.travelers, q, agencyFilter, onlyIncomplete, agencyOrder]);
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  const editableRows = rows.filter(canEdit);
+  const allSelected = editableRows.length > 0 && editableRows.every((r) => selected.has(r.id));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(editableRows.map((r) => r.id)));
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -73,7 +75,11 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
     <Card>
       <CardHeader
         title="Voyageurs & APIS"
-        description="Identité et pièce d'identité de chaque voyageur, pour l'APIS fusionné."
+        description={
+          data.me.manages
+            ? "Identité et pièce d'identité de chaque voyageur, pour l'APIS fusionné."
+            : "Tous les voyageurs du dossier. L'identité des clients des autres agences est masquée ; vous ne modifiez que les vôtres."
+        }
         actions={
           <>
             <Button variant="primary" onClick={() => setImportOpen(true)}>
@@ -92,12 +98,17 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
           </>
         }
       />
+      <p className="border-b border-border bg-surface-2/40 px-5 py-2 text-xs text-muted">
+        {data.retention.purgedAt
+          ? `Données d'identité supprimées le ${frDate(data.retention.purgedAt.toISOString().slice(0, 10))} (RGPD, ${data.retention.months} mois après le retour). Celles ajoutées depuis seront supprimées à leur tour.`
+          : `Les données d'identité (naissance, nationalité, pièce d'identité…) seront supprimées automatiquement le ${frDate(data.retention.purgeDate)}, ${data.retention.months} mois après le retour (RGPD).`}
+      </p>
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
         <div className="relative min-w-56 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, prénom, n° de pièce…" className="field pl-9" />
         </div>
-        {data.me.manages && (
+        {data.agencies.length > 1 && (
           <select value={agencyFilter} onChange={(e) => setAgencyFilter(e.target.value)} className="field w-auto">
             <option value="">Toutes les agences</option>
             {data.agencies.map((a) => (
@@ -128,7 +139,7 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Tout sélectionner" className="accent-[var(--accent)]" />
                 </th>
                 <th className="px-2 py-2 font-medium">Voyageur</th>
-                {data.me.manages && <th className="px-2 py-2 font-medium">Agence</th>}
+                <th className="px-2 py-2 font-medium">Agence</th>
                 <th className="px-2 py-2 font-medium">Naissance</th>
                 <th className="px-2 py-2 font-medium">Nat.</th>
                 <th className="px-2 py-2 font-medium">Pièce</th>
@@ -142,12 +153,14 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
               {rows.map((t) => {
                 const a = agencyById.get(t.agencyId);
                 const room = t.roomId ? roomById.get(t.roomId) : undefined;
-                const warn = docWarning(t, data.trip.endDate);
+                const warn = t.masked ? null : docWarning(t, data.trip.endDate);
                 const complete = t.birthDate && t.docNumber && t.docExpiryDate && t.nationality;
                 return (
                   <tr key={t.id} className={cn("group hover:bg-surface-2/50", selected.has(t.id) && "bg-accent-soft/40")}>
                     <td className="px-3 py-2">
-                      <input type="checkbox" checked={selected.has(t.id)} onChange={() => toggle(t.id)} aria-label="Sélectionner" className="accent-[var(--accent)]" />
+                      {canEdit(t) && (
+                        <input type="checkbox" checked={selected.has(t.id)} onChange={() => toggle(t.id)} aria-label="Sélectionner" className="accent-[var(--accent)]" />
+                      )}
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -156,11 +169,11 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                         <span>{t.firstName}</span>
                         {t.isTourLeader && <Badge tone="accent">TL</Badge>}
                         {t.saleStatus !== "confirmed" && <Badge tone="warning">{SALE_LABEL[t.saleStatus]}</Badge>}
-                        {!complete && !t.isTourLeader && <Badge tone="danger">APIS incomplet</Badge>}
+                        {!complete && !t.isTourLeader && !t.masked && <Badge tone="danger">APIS incomplet</Badge>}
                       </div>
                       {t.maidenName && t.maidenName !== t.lastName && <div className="text-xs text-muted">née {t.maidenName}</div>}
                     </td>
-                    {data.me.manages && <td className="px-2 py-2">{a && <AgencyChip name={a.shortName} color={a.color} />}</td>}
+                    <td className="px-2 py-2">{a && <AgencyChip name={a.shortName} color={a.color} />}</td>
                     <td className="px-2 py-2 tabular-nums">
                       {frDate(t.birthDate)}
                       {t.birthPlace && <div className="text-xs text-muted">{t.birthPlace}</div>}
@@ -169,7 +182,7 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                     <td className="px-2 py-2">
                       {t.docNumber && (
                         <span className="font-mono text-xs">
-                          <span className="text-muted">{t.docType === "I" ? "CNI" : "PP"}</span> {t.docNumber}
+                          {!t.masked && <span className="text-muted">{t.docType === "I" ? "CNI" : "PP"}</span>} {t.docNumber}
                         </span>
                       )}
                     </td>
@@ -180,9 +193,11 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                     <td className="px-2 py-2 text-xs">{t.departureCity}</td>
                     <td className="px-2 py-2 text-xs text-muted">{room ? ROOM_LABEL[room.type] : "—"}</td>
                     <td className="px-2 py-2">
-                      <button onClick={() => setEditing({ t })} className="rounded-md p-1 text-muted hover:bg-surface hover:text-fg" aria-label="Modifier">
-                        <Pencil className="size-3.5" />
-                      </button>
+                      {canEdit(t) && (
+                        <button onClick={() => setEditing({ t })} className="rounded-md p-1 text-muted hover:bg-surface hover:text-fg" aria-label="Modifier">
+                          <Pencil className="size-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Plus, Search, Luggage } from "lucide-react";
+import { CalendarDays, Check, Plus, Search, Luggage } from "lucide-react";
 import { requireActor } from "@/lib/auth/session";
 import { listTrips, PAGE_SIZE } from "@/lib/data/trips";
 import { dateRange, nights, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
@@ -18,16 +18,19 @@ const SCOPES = [
   { key: "all", label: "Tous" },
 ] as const;
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ q?: string; scope?: string; page?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ q?: string; scope?: string; page?: string; mine?: string }> }) {
   const actor = await requireActor();
   const sp = await searchParams;
   const scope = (SCOPES.find((s) => s.key === sp.scope)?.key ?? "upcoming") as "upcoming" | "past" | "all";
   const page = Math.max(1, Number(sp.page) || 1);
-  const { items, total } = await listTrips(actor, { q: sp.q, scope, page });
+  // Agencies that can create trips may narrow the list to the ones they created.
+  const canFilterMine = actor.isMaster && !actor.isSuperadmin;
+  const mine = canFilterMine && sp.mine === "1";
+  const { items, total } = await listTrips(actor, { q: sp.q, scope, page, mine });
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const qs = (o: Record<string, string | number | undefined>) => {
     const u = new URLSearchParams();
-    const merged = { q: sp.q, scope, page: undefined, ...o };
+    const merged = { q: sp.q, scope, mine: mine ? "1" : undefined, page: undefined, ...o };
     for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== "" && !(k === "scope" && v === "upcoming")) u.set(k, String(v));
     const s = u.toString();
     return s ? `/?${s}` : "/";
@@ -67,9 +70,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <form className="relative min-w-60 flex-1 sm:max-w-xs" action="/">
           <input type="hidden" name="scope" value={scope} />
+          {mine && <input type="hidden" name="mine" value="1" />}
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input name="q" defaultValue={sp.q} placeholder="Rechercher un voyage, une référence…" className="field pl-9" />
         </form>
+        {canFilterMine && (
+          <Link href={qs({ mine: mine ? undefined : "1" })} className="flex items-center gap-2 text-sm text-muted hover:text-fg" role="checkbox" aria-checked={mine}>
+            <span className={cn("flex size-4 items-center justify-center rounded border", mine ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface")}>
+              {mine && <Check className="size-3" />}
+            </span>
+            Uniquement mes dossiers
+          </Link>
+        )}
         <span className="ml-auto text-sm text-muted">{total} dossier{total > 1 ? "s" : ""}</span>
       </div>
 
@@ -84,7 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <tr>
                 <th className="px-5 py-2.5 font-medium">Voyage</th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">Dates</th>
-                <th className="hidden px-3 py-2.5 font-medium lg:table-cell">Agences</th>
+                <th className="hidden px-3 py-2.5 font-medium lg:table-cell">Agence</th>
                 <th className="px-3 py-2.5 font-medium">Remplissage</th>
                 <th className="px-5 py-2.5 text-right font-medium">Statut</th>
               </tr>
@@ -98,7 +110,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                       {t.reference && <span className="font-mono">{t.reference}</span>}
-                      {t.createdBy && <span>Créé par {t.createdBy}</span>}
+                      {t.createdBy && <span className="lg:hidden">Créé par {t.createdBy}</span>}
                       <span className="md:hidden">{dateRange(t.startDate, t.endDate)}</span>
                     </div>
                   </td>
@@ -110,11 +122,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <div className="ml-6 text-xs text-muted">{nights(t.startDate, t.endDate)} nuits</div>
                   </td>
                   <td className="hidden px-3 py-3 lg:table-cell">
-                    <div className="flex max-w-xs flex-wrap gap-x-3 gap-y-1">
-                      {t.agencies.map((a) => (
-                        <AgencyChip key={a.name} name={a.name} color={a.color} />
-                      ))}
-                    </div>
+                    {t.createdBy && <AgencyChip name={t.createdBy} color={t.createdByColor ?? "A8D08D"} />}
                   </td>
                   <td className="px-3 py-3">
                     <FillBar value={t.pax} max={t.maxPax} />
