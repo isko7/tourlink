@@ -55,7 +55,6 @@ export function ImportModal({
   const [departure, setDeparture] = useState(agency?.defaultDeparture ?? "");
   const [overrideDeparture, setOverrideDeparture] = useState(false);
   const [saleStatus, setSaleStatus] = useState("confirmed");
-  const [removeMissing, setRemoveMissing] = useState(kind === "rooming");
   const [useAi, setUseAi] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -97,7 +96,6 @@ export function ImportModal({
       if (overrideDeparture) form.set("departureMode", "override");
     }
     if (kind === "rooming") form.set("defaultStatus", saleStatus);
-    form.set("removeMissing", String(removeMissing));
     if (useAi) form.set("mode", "ai");
     try {
       const res = await fetch(`/api/trips/${data.trip.id}/import/analyze`, { method: "POST", body: form });
@@ -125,7 +123,6 @@ export function ImportModal({
           kind,
           agencyId,
           excursionId: kind === "excursion" ? excId : null,
-          removeMissing: kind === "excursion" ? false : removeMissing,
           excluded: [...excluded],
           people,
           file: { ...analysis.file, method: analysis.result.method },
@@ -210,7 +207,6 @@ export function ImportModal({
             {[
               ["created", "voyageur(s) ajouté(s)"],
               ["updated", "voyageur(s) mis à jour"],
-              ["deleted", "voyageur(s) supprimé(s)"],
               ["rooms", "chambre(s)"],
               ["registered", "inscrit(s)"],
               ["unregistered", "désinscrit(s)"],
@@ -229,7 +225,6 @@ export function ImportModal({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge tone="accent">{counts.create} nouveau(x)</Badge>
             <Badge tone="success">{counts.update} mis à jour</Badge>
-            {removeMissing && plan!.deletions.length > 0 && <Badge tone="danger">{plan!.deletions.length} supprimé(s)</Badge>}
             {analysis.preview.unregistered > 0 && <Badge tone="danger">{analysis.preview.unregistered} désinscrit(s)</Badge>}
             {counts.skip > 0 && <Badge>{counts.skip} ignoré(s)</Badge>}
             <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted">
@@ -372,12 +367,9 @@ export function ImportModal({
               </table>
             </div>
           )}
-          {removeMissing && plan!.deletions.length > 0 && (
-            <Alert tone="danger">
-              <strong>Absents du fichier, ils seront supprimés du dossier :</strong> {plan!.deletions.map((d) => d.name).join(", ")}.
-              <button className="ml-2 underline" onClick={() => setRemoveMissing(false)}>
-                Ne pas supprimer
-              </button>
+          {kind === "rooming" && plan!.absent.length > 0 && (
+            <Alert tone="info">
+              <strong>Absents de ce fichier :</strong> {plan!.absent.map((d) => d.name).join(", ")}. Ils restent dans le dossier, sans chambre.
             </Alert>
           )}
           <p className="text-xs text-muted">
@@ -478,17 +470,6 @@ export function ImportModal({
               </div>
             )}
           </div>
-          {kind !== "excursion" && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={removeMissing} onChange={(e) => setRemoveMissing(e.target.checked)} className="mt-0.5 accent-[var(--accent)]" />
-              <span>
-                Supprimer du dossier les clients de l'agence absents de ce fichier
-                <span className="block text-xs text-muted">
-                  {kind === "rooming" ? "Recommandé : la rooming list reçue fait foi." : "Laissez décoché si le fichier ne contient qu'une partie des passagers."}
-                </span>
-              </span>
-            </label>
-          )}
           {data.aiAvailable && (
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} className="mt-0.5 accent-[var(--accent)]" />

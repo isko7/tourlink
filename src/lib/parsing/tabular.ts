@@ -154,7 +154,7 @@ const TO_DIGIT: Record<string, string> = { O: "0", Q: "0", D: "0", I: "1", L: "1
 const TO_LETTER: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "8": "B", "6": "G" };
 
 /**
- * French passport: 2 digits, 2 letters, 5 digits (e.g. 19IA21212).
+ * French passport: 2 digits, 2 letters, 5 digits.
  * Fixes typical OCR confusions (Z/2, O/0, S/5…) when the result matches that format.
  */
 export function fixFrenchPassport(num: string): string {
@@ -213,7 +213,7 @@ export function rowToPerson(cells: string[], columns: Map<number, Field>, warnin
   if (v.birthPlace) p.birthPlace = upperName(v.birthPlace);
   p.nationality = normNationality(v.nationality);
 
-  // Identity document: separate passport / ID card columns, or a combined column "P 19IA21212".
+  // Identity document: separate passport / ID card columns, or a combined "<type letter> <number>" column.
   if (v.passportNumber) {
     p.docType = "P";
     p.docNumber = v.passportNumber.replace(/\s+/g, "").toUpperCase();

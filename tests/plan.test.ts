@@ -10,37 +10,37 @@ const person = (lastName: string, firstName: string, extra: Partial<ParsedPerson
 describe("import matching", () => {
   const existing = [ex("1", "MARTIN", "JEAN-JACQUES"), ex("2", "DURAND", "ALICE"), ex("3", "PETIT", "LUC"), ex("tl", "", "", { isTourLeader: true })];
 
-  it("updates, creates and deletes missing travelers (rooming)", () => {
-    const plan = planImport(existing, [person("MARTIN", "JEAN JACQUES"), person("DURAND", "ALICE"), person("NOUVEAU", "PAUL")], { kind: "rooming", removeMissing: true });
+  it("updates, creates and reports travelers missing from the file (rooming)", () => {
+    const plan = planImport(existing, [person("MARTIN", "JEAN JACQUES"), person("DURAND", "ALICE"), person("NOUVEAU", "PAUL")], { kind: "rooming" });
     expect(plan.rows.map((r) => [r.action, r.travelerId])).toEqual([["update", "1"], ["update", "2"], ["create", null]]);
-    // The tour leader is not deleted when the file has none.
-    expect(plan.deletions.map((d) => d.id)).toEqual(["3"]);
+    // Missing travelers are reported, never deleted; a missing tour leader is left alone.
+    expect(plan.absent.map((d) => d.id)).toEqual(["3"]);
   });
 
-  it("deletes nothing without the option (APIS)", () => {
-    const plan = planImport(existing, [person("DURAND", "ALICE")], { kind: "apis", removeMissing: false });
-    expect(plan.deletions).toEqual([]);
+  it("reports the travelers missing from an APIS file", () => {
+    const plan = planImport(existing, [person("DURAND", "ALICE")], { kind: "apis" });
+    expect(plan.absent.map((d) => d.id)).toEqual(["1", "3"]);
   });
 
   it("matches an incomplete first name when there is a single candidate", () => {
-    const plan = planImport(existing, [person("MARTIN", "JEAN")], { kind: "apis", removeMissing: false });
+    const plan = planImport(existing, [person("MARTIN", "JEAN")], { kind: "apis" });
     expect(plan.rows[0]).toMatchObject({ action: "update", travelerId: "1", matchedBy: "partial" });
   });
 
   it("matches an unnamed tour leader", () => {
-    const plan = planImport(existing, [person("", "", { isTourLeader: true })], { kind: "rooming", removeMissing: false });
+    const plan = planImport(existing, [person("", "", { isTourLeader: true })], { kind: "rooming" });
     expect(plan.rows[0]).toMatchObject({ action: "update", travelerId: "tl" });
   });
 
-  it("skips an unchecked row without deleting the matched traveler", () => {
-    const plan = planImport(existing, [person("DURAND", "ALICE"), person("PETIT", "LUC")], { kind: "rooming", removeMissing: true, excluded: new Set([1]) });
+  it("skips an unchecked row without reporting the matched traveler as missing", () => {
+    const plan = planImport(existing, [person("DURAND", "ALICE"), person("PETIT", "LUC")], { kind: "rooming", excluded: new Set([1]) });
     expect(plan.rows[1].action).toBe("skip");
-    expect(plan.deletions.map((d) => d.id)).toEqual(["1"]);
+    expect(plan.absent.map((d) => d.id)).toEqual(["1"]);
   });
 
   it("uses the birth date when first names differ", () => {
     const list = [ex("9", "ROSE", "MARIE", { birthDate: "1950-01-01" })];
-    const plan = planImport(list, [person("ROSE", "MARYSE", { birthDate: "1950-01-01" })], { kind: "apis", removeMissing: false });
+    const plan = planImport(list, [person("ROSE", "MARYSE", { birthDate: "1950-01-01" })], { kind: "apis" });
     expect(plan.rows[0]).toMatchObject({ action: "update", matchedBy: "birthdate" });
   });
 });

@@ -39,9 +39,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dossiers de voyage</h1>
           <p className="mt-1 text-sm text-muted">
-            {actor.isMaster
+            {actor.isSuperadmin
               ? "Tous les dossiers, toutes agences confondues."
-              : `Les dossiers auxquels ${actor.agencyName} participe. Vous ne voyez que vos propres clients.`}
+              : actor.isMaster
+                ? "Les dossiers créés par votre agence et ceux auxquels elle participe."
+                : `Les dossiers auxquels ${actor.agencyName} participe. Vous ne voyez que vos propres clients.`}
           </p>
         </div>
         {actor.isMaster && (
@@ -83,7 +85,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <th className="px-5 py-2.5 font-medium">Voyage</th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">Dates</th>
                 <th className="hidden px-3 py-2.5 font-medium lg:table-cell">Agences</th>
-                <th className="px-3 py-2.5 font-medium">{actor.isMaster ? "Remplissage" : "Voyage / vos clients"}</th>
+                <th className="px-3 py-2.5 font-medium">Remplissage</th>
                 <th className="px-5 py-2.5 text-right font-medium">Statut</th>
               </tr>
             </thead>
@@ -94,8 +96,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <Link href={`/trips/${t.id}`} className="font-medium text-fg after:absolute after:inset-0">
                       {t.name}
                     </Link>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                       {t.reference && <span className="font-mono">{t.reference}</span>}
+                      {t.createdBy && <span>Créé par {t.createdBy}</span>}
                       <span className="md:hidden">{dateRange(t.startDate, t.endDate)}</span>
                     </div>
                   </td>
@@ -115,10 +118,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   </td>
                   <td className="px-3 py-3">
                     <FillBar value={t.pax} max={t.maxPax} />
-                    {(!actor.isMaster || t.tl > 0) && (
+                    {(!t.manages || t.tl > 0) && (
                       <div className="mt-1 text-xs text-muted">
-                        {!actor.isMaster && <>dont {t.mine} chez vous</>}
-                        {actor.isMaster && t.tl > 0 && <>+ {t.tl} TL</>}
+                        {!t.manages && <>dont {t.mine} chez vous</>}
+                        {t.manages && t.tl > 0 && <>+ {t.tl} TL</>}
                       </div>
                     )}
                   </td>

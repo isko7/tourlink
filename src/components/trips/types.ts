@@ -7,13 +7,17 @@ export interface WorkspaceAgency {
   color: string;
   quota: number | null;
   colorOverride: string | null;
-  isMaster: boolean;
+  /** This agency created the trip. */
+  isCreator: boolean;
   defaultDeparture: string | null;
 }
 
 export interface WorkspaceData {
-  trip: Pick<Trip, "id" | "name" | "reference" | "startDate" | "endDate" | "maxPax" | "status" | "showDeparture" | "notes">;
-  me: { isMaster: boolean; agencyId: string | null; isSuperadmin: boolean };
+  trip: Pick<Trip, "id" | "name" | "reference" | "startDate" | "endDate" | "maxPax" | "status" | "notes">;
+  /** `manages`: super admin, or the user's agency created this trip. */
+  me: { manages: boolean; agencyId: string | null; isSuperadmin: boolean };
+  /** Name of the agency that created the trip. */
+  createdBy: string | null;
   agencies: WorkspaceAgency[];
   /** Active agencies not yet linked (offered for adding, masters only). */
   otherAgencies: { id: string; name: string }[];

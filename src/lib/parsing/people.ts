@@ -14,7 +14,7 @@ const CIV_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${CIVILITY_PATTERN})(?=[\\s|]|$
 const TL_RE = /\(?\s*\b(tour[\s-]*leader|accompagnat(?:eur|rice)|guide accompagnateur|TL)\b\s*\)?/i;
 const DEPARTURE_RE = /\bd[ée]part\s*(?:de|:)?\s*:?\s*([A-ZÀ-Ü][A-Za-zÀ-ÿ' -]{1,40}?)(?=\s*(?:[|,;)]|$|\s{2,}|\s+(?:et|avec)\s))/i;
 
-/** Title + name (reads text such as "Mr LE MEN HENRI, Mme LE BAHER JEANNINE"). */
+/** Title + name, for several people listed on one line (separated by commas, "et", "avec", "+"…). */
 export function findPeopleInText(text: string): ParsedPerson[] {
   const s = ` ${text} `;
   const matches = [...s.matchAll(CIV_RE)];
@@ -29,7 +29,7 @@ export function findPeopleInText(text: string): ParsedPerson[] {
     p.civility = normCivility(m[1]);
     p.gender = genderFromCivility(p.civility);
 
-    // Birth date in parentheses: "(16/09/1952)"
+    // Birth date in parentheses: "(dd/mm/yyyy)"
     const bd = chunk.match(/\(\s*(\d{1,2}[/.]\d{1,2}[/.]\d{2,4})\s*\)/);
     if (bd) {
       p.birthDate = normDate(bd[1], "birth");

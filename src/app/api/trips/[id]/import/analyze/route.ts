@@ -49,8 +49,7 @@ export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, 
     if (kind !== "excursion" && defaultDeparture && (overrideDeparture || !p.departureCity)) p.departureCity = defaultDeparture;
     if (!p.saleStatus && defaultStatus) p.saleStatus = defaultStatus;
   }
-  const removeMissing = form.get("removeMissing") === "true";
-  const preview = await previewImport(scope, result.people, removeMissing);
+  const preview = await previewImport(scope, result.people);
   return NextResponse.json({
     result,
     preview,

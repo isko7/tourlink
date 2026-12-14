@@ -31,9 +31,9 @@ describe("normalization", () => {
   });
 
   it("converts dates", () => {
-    expect(normDate("16/09/1952")).toBe("1952-09-16");
-    expect(normDate("1952-09-16")).toBe("1952-09-16");
-    expect(normDate(new Date(Date.UTC(2033, 4, 12)))).toBe("2033-05-12");
+    expect(normDate("12/03/1955")).toBe("1955-03-12");
+    expect(normDate("1955-03-12")).toBe("1955-03-12");
+    expect(normDate(new Date(Date.UTC(2031, 9, 9)))).toBe("2031-10-09");
     expect(normDate("5 août 1946")).toBe("1946-08-05");
     expect(normDate("31/02/2020")).toBeNull();
     expect(normDate("01/01/45", "birth")).toBe("1945-01-01");

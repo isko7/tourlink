@@ -17,7 +17,7 @@ describe("reading people", () => {
     expect(names("Mr DUPONT JEAN, Mme DUPONT MARIE")).toEqual(["Mr DUPONT/JEAN", "Mme DUPONT/MARIE"]);
     expect(names("Mme LEROY Anne avec Mme PETIT Lucie")).toEqual(["Mme LEROY/ANNE", "Mme PETIT/LUCIE"]);
     expect(names("Mr BLANC Paul et Mme NOIR Sophie")).toEqual(["Mr BLANC/PAUL", "Mme NOIR/SOPHIE"]);
-    expect(names("Mme ROUX LEA (16/09/1952) | Mr ROUX PAUL")).toEqual(["Mme ROUX/LEA", "Mr ROUX/PAUL"]);
+    expect(names("Mme ROUX LEA (12/03/1955) | Mr ROUX PAUL")).toEqual(["Mme ROUX/LEA", "Mr ROUX/PAUL"]);
   });
 
   it("detects the tour leader and the departure city", () => {
@@ -57,8 +57,8 @@ describe("rooming list", () => {
   });
 
   it("attaches birth dates written on the next line (PDF)", () => {
-    const r = parseRooming(doc("pdf", [["CHAMBRE DOUBLE GRAND LIT"], ["...", "Mme ROUX LEA (16/09/1952) | Mr ROUX PAUL", "1"], ["(09/02/1953)"], ["1 chambres au total pour", "2 pax"]]));
-    expect(r.people.map((p) => p.birthDate)).toEqual(["1952-09-16", "1953-02-09"]);
+    const r = parseRooming(doc("pdf", [["CHAMBRE DOUBLE GRAND LIT"], ["...", "Mme ROUX LEA (12/03/1955) | Mr ROUX PAUL", "1"], ["(21/06/1957)"], ["1 chambres au total pour", "2 pax"]]));
+    expect(r.people.map((p) => p.birthDate)).toEqual(["1955-03-12", "1957-06-21"]);
     expect(r.people.every((p) => p.roomType === "double")).toBe(true);
   });
 
@@ -87,21 +87,21 @@ describe("APIS", () => {
   it("recognizes headers and prefers the title when the gender conflicts", () => {
     const table = [
       ["Civ", "NOM", "PRENOM", "DT NAISS", "NATIONALITE", "SEXE", "N° PASSEPORT", "N° CNI", "DT PASS", "DT EXP", "NOM JF"],
-      ["Mrs", "DURAND", "ALICE", "16/07/1951", "Française", "M", "", "AB123456", "15/06/2020", "14/06/2030", "PETIT"],
+      ["Mrs", "DURAND", "ALICE", "05/05/1960", "Française", "M", "", "AB123456", "10/10/2021", "09/10/2031", "PETIT"],
     ];
     const r = parseApis(doc("docx", [], [table]));
     const p = r.people[0];
-    expect(p).toMatchObject({ civility: "Mme", gender: "F", nationality: "FR", docType: "I", docNumber: "AB123456", maidenName: "PETIT", docExpiryDate: "2030-06-14" });
+    expect(p).toMatchObject({ civility: "Mme", gender: "F", nationality: "FR", docType: "I", docNumber: "AB123456", maidenName: "PETIT", docExpiryDate: "2031-10-09" });
     expect(r.warnings).toHaveLength(1);
   });
 
   it("reads a combined \"P number\" document column", () => {
     const table = [
       ["NOM", "PIÈCE D'IDENTITÉ", "DÉLIVRÉ LE", "EXPIRATION", "DATE DE NAISSANCE", "NATIONALITÉ"],
-      ["Mme DURAND ALICE *", "P 12AB34567", "27/11/2019", "26/11/2029", "08/11/1968", "FRANCAISE"],
+      ["Mme DURAND ALICE *", "P 12AB34567", "02/02/2020", "01/02/2030", "18/08/1970", "FRANCAISE"],
     ];
     const r = parseApis(doc("pdf", [], [table]));
-    expect(r.people[0]).toMatchObject({ lastName: "DURAND", firstName: "ALICE", docType: "P", docNumber: "12AB34567", birthDate: "1968-11-08" });
+    expect(r.people[0]).toMatchObject({ lastName: "DURAND", firstName: "ALICE", docType: "P", docNumber: "12AB34567", birthDate: "1970-08-18" });
   });
 });
 
