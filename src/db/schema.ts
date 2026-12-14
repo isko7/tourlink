@@ -82,16 +82,14 @@ export const trips = pgTable(
   "trips",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Free-form internal reference (e.g. 27CAPVERT). */
+    /** Free-form internal reference. */
     reference: text("reference"),
-    /** Destination / title shown in exports (e.g. CAP VERT). */
+    /** Destination / title shown in exports. */
     name: text("name").notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }).notNull(),
     maxPax: integer("max_pax"),
     status: tripStatus("status").notNull().default("open"),
-    /** Show the departure column in the rooming list (automatic when null). */
-    showDeparture: boolean("show_departure"),
     notes: text("notes"),
     createdByAgencyId: uuid("created_by_agency_id").references(() => agencies.id, { onDelete: "set null" }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),

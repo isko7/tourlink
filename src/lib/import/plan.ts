@@ -10,6 +10,7 @@ export interface ExistingTraveler {
   maidenName: string | null;
   birthDate: string | null;
   isTourLeader: boolean;
+  roomId?: string | null;
 }
 
 export type RowAction = "create" | "update" | "skip";
@@ -24,14 +25,15 @@ export interface PlannedRow {
 
 export interface ImportPlan {
   rows: PlannedRow[];
-  /** Agency travelers missing from the file, deleted when the option is on. */
-  deletions: { id: string; name: string }[];
+  /**
+   * Agency travelers missing from the file. They are never deleted; on a rooming import they lose
+   * their room. Tour leaders are left out: they keep their room when missing from the file.
+   */
+  absent: { id: string; name: string }[];
 }
 
 export interface PlanOptions {
   kind: ImportKindCode;
-  /** Delete agency travelers missing from the file (rooming: on by default). */
-  removeMissing: boolean;
   /** Rows unchecked in the preview. */
   excluded?: Set<number>;
 }
@@ -102,13 +104,6 @@ export function planImport(existing: ExistingTraveler[], people: ParsedPerson[],
     return { index, action, travelerId: m.id, matchedBy: m.by };
   });
 
-  const fileHasTourLeader = people.some((p) => p.isTourLeader);
-  const deletions = opts.removeMissing
-    ? existing
-        .filter((e) => !used.has(e.id))
-        // The tour leader is only removed when the file contains one.
-        .filter((e) => !e.isTourLeader || fileHasTourLeader)
-        .map((e) => ({ id: e.id, name: fullName(e) }))
-    : [];
-  return { rows, deletions };
+  const absent = existing.filter((e) => !used.has(e.id) && !e.isTourLeader).map((e) => ({ id: e.id, name: fullName(e) }));
+  return { rows, absent };
 }

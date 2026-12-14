@@ -46,11 +46,15 @@ export async function loadExportData(tripId: string, agencyId: string | null): P
   const missing = [...new Set(travelerRows.map((t) => t.agencyId))].filter((id) => !links.some((l) => l.id === id));
   const extra = missing.length ? await db.select().from(agencies).where(inArray(agencies.id, missing)) : [];
 
-  // Agency order: masters first, then the order they were linked to the trip.
+  // Agency order: the trip's creator first, then the order they were linked to the trip.
   const all = [
     ...links.map((l) => ({ ...l, color: l.colorOverride || l.color })),
     ...extra.map((a) => ({ ...a, colorOverride: null, linkedAt: a.createdAt })),
-  ].sort((a, b) => Number(b.isMaster) - Number(a.isMaster) || a.linkedAt.getTime() - b.linkedAt.getTime());
+  ].sort(
+    (a, b) =>
+      Number(b.id === trip.createdByAgencyId) - Number(a.id === trip.createdByAgencyId) ||
+      a.linkedAt.getTime() - b.linkedAt.getTime(),
+  );
   const exportAgencies: ExportAgency[] = all.map((a, i) => ({
     id: a.id,
     name: a.name,
@@ -75,7 +79,6 @@ export async function loadExportData(tripId: string, agencyId: string | null): P
       reference: trip.reference,
       startDate: trip.startDate,
       endDate: trip.endDate,
-      showDeparture: trip.showDeparture,
     },
     agencies: exportAgencies,
     rooms: roomRows.map((r) => ({ id: r.id, agencyId: r.agencyId, type: r.type, position: r.position })),

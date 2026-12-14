@@ -108,8 +108,8 @@ export function upperName(s: string | null | undefined): string {
 
 /**
  * Splits "LASTNAME Firstname" into last name / first name.
- * - Mixed case ("LE BIHAN Francine"): the uppercase words form the last name.
- * - All uppercase ("LE BAHER JEANNINE"): first word (plus its particles) = last name.
+ * - Mixed case: the leading uppercase words form the last name.
+ * - All uppercase: first word (plus particles such as LE, DE, VAN) = last name.
  */
 export function splitFullName(raw: string): { lastName: string; firstName: string } {
   const words = cleanSpaces(raw)
@@ -140,7 +140,7 @@ export function splitFullName(raw: string): { lastName: string; firstName: strin
 
   let n = 1;
   while (n < words.length - 1 && PARTICLES.has(words[n - 1].toUpperCase().replace(/'$/, "'"))) n++;
-  // "D'ARTAGNAN" is a single word; "LE MEN" takes two words.
+  // A name with an apostrophe is a single word; a particle pulls in the next word.
   return { lastName: words.slice(0, n).join(" "), firstName: words.slice(n).join(" ") };
 }
 
@@ -153,7 +153,7 @@ export function nameTokens(...parts: (string | null | undefined)[]): string[] {
     .filter((t) => t.length > 0);
 }
 
-/** Matching key: sorted words of last and first name. "BROCHER Jean-Jacques" = "BROCHER JEAN JACQUES". */
+/** Matching key: sorted words of last and first name (case, accents and hyphens ignored). */
 export function matchKey(lastName: string, firstName: string): string {
   return nameTokens(lastName, firstName).sort().join(" ");
 }
@@ -278,13 +278,13 @@ export function normDocType(raw: string | null | undefined): "P" | "I" | null {
   return null;
 }
 
-/** "P 19IA21212" → { type: "P", number: "19IA21212" } */
+/** "<type letter> <number>" → { type, number } */
 export function splitDocField(raw: string | null | undefined): { type: "P" | "I" | null; number: string | null } {
   const s = cleanSpaces(raw);
   if (!s) return { type: null, number: null };
   const m = s.match(/^(P|PP|PPT|PASS(?:EPORT)?|I|ID|CI|CNI)\s*[:\-]?\s+([A-Z0-9][A-Z0-9 ]{4,})$/i);
   if (m) return { type: normDocType(m[1]), number: m[2].replace(/\s+/g, "").toUpperCase() };
-  // French passport (2 digits, 2 letters, 5 digits) glued to the type letter: "P19IA21212"
+  // French passport (2 digits, 2 letters, 5 digits) glued to the type letter
   const fr = s.replace(/\s+/g, "").match(/^([PI])(\d{2}[A-Z]{2}\d{5})$/i);
   if (fr) return { type: normDocType(fr[1]), number: fr[2].toUpperCase() };
   return { type: null, number: s.replace(/\s+/g, "").toUpperCase() };

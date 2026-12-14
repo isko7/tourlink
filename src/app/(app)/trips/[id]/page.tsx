@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import { agencies } from "@/db/schema";
-import { loadTripFor, NotFoundError } from "@/lib/auth/permissions";
+import { loadTripFor, managesTrip, NotFoundError } from "@/lib/auth/permissions";
 import { requireActor } from "@/lib/auth/session";
 import { loadTripView } from "@/lib/data/trips";
 import { aiAvailable } from "@/lib/parsing/ai";
@@ -29,9 +29,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
     if (e instanceof NotFoundError) notFound();
     throw e;
   }
-  const view = await loadTripView(actor, id);
+  const view = await loadTripView(actor, trip);
+  const manages = managesTrip(actor, trip);
   const linked = view.agencies.map((a) => a.id);
-  const others = actor.isMaster
+  const creator = trip.createdByAgencyId
+    ? await db.query.agencies.findFirst({ where: eq(agencies.id, trip.createdByAgencyId), columns: { name: true } })
+    : null;
+  const others = manages
     ? await db
         .select({ id: agencies.id, name: agencies.name })
         .from(agencies)
@@ -42,7 +46,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
 
   return (
     <TripWorkspace
-      initialTab={(tab as Tab) ?? "rooming"}
+      initialTab={(tab as Tab) ?? "travelers"}
       data={{
         trip: {
           id: trip.id,
@@ -52,10 +56,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           endDate: trip.endDate,
           maxPax: trip.maxPax,
           status: trip.status,
-          showDeparture: trip.showDeparture,
           notes: trip.notes,
         },
-        me: { isMaster: actor.isMaster, agencyId: actor.agencyId, isSuperadmin: actor.isSuperadmin },
+        me: { manages, agencyId: actor.agencyId, isSuperadmin: actor.isSuperadmin },
+        createdBy: creator?.name ?? null,
         agencies: view.agencies,
         otherAgencies: others,
         travelers: view.travelers,

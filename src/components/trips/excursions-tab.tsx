@@ -30,13 +30,13 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
         <CardHeader
           title="Excursions facultatives"
           description={
-            data.me.isMaster
+            data.me.manages
               ? "Créez les excursions du voyage ; chaque agence y inscrit ses clients (à la main ou en chargeant sa liste)."
               : "Inscrivez vos clients aux excursions proposées, à la main ou en chargeant votre liste."
           }
           actions={
             <>
-              {data.me.isMaster && (
+              {data.me.manages && (
                 <Button variant="primary" onClick={() => setEditing({ e: null })}>
                   <Plus className="size-4" /> Nouvelle excursion
                 </Button>
@@ -55,7 +55,7 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
         />
         {data.excursions.length === 0 && (
           <Empty icon={<Mountain className="size-8" />} title="Aucune excursion">
-            {data.me.isMaster ? "Ajoutez les excursions facultatives proposées pendant le voyage." : "Les agences organisatrices n'ont pas encore ajouté d'excursion."}
+            {data.me.manages ? "Ajoutez les excursions facultatives proposées pendant le voyage." : "Les agences organisatrices n'ont pas encore ajouté d'excursion."}
           </Empty>
         )}
       </Card>
@@ -87,14 +87,14 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
               {e.description && <p className="px-5 pt-2 text-sm text-muted">{e.description}</p>}
               <div className="flex-1 px-5 py-3">
                 {people.length === 0 ? (
-                  <p className="text-sm text-muted">{data.me.isMaster ? "Aucun inscrit." : "Aucun de vos clients n'est inscrit."}</p>
+                  <p className="text-sm text-muted">{data.me.manages ? "Aucun inscrit." : "Aucun de vos clients n'est inscrit."}</p>
                 ) : (
                   <ul className="flex flex-wrap gap-1.5">
                     {people.map((t) => {
                       const a = agencyById.get(t.agencyId);
                       return (
                         <li key={t.id} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-xs">
-                          {a && data.me.isMaster && <AgencyChip name="" color={a.color} />}
+                          {a && data.me.manages && <AgencyChip name="" color={a.color} />}
                           {travelerName(t)}
                         </li>
                       );
@@ -116,7 +116,7 @@ export function ExcursionsTab({ data }: { data: WorkspaceData }) {
                     { label: e.name, hint: "PDF", href: exportUrl(data.trip.id, "excursion", "pdf", e.id) },
                   ]}
                 />
-                {data.me.isMaster && (
+                {data.me.manages && (
                   <span className="ml-auto flex gap-1">
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ e })} aria-label="Modifier">
                       <Pencil className="size-3.5" />
@@ -188,7 +188,7 @@ function ExcursionModal({ data, excursion, onClose }: { data: WorkspaceData; exc
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="label">Nom de l'excursion *</label>
-          <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Cratère de Viana" className="field" autoFocus />
+          <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} className="field" autoFocus />
         </div>
         <div>
           <label className="label">Date</label>
@@ -242,7 +242,7 @@ function RegistrationModal({ data, excursion, onClose }: { data: WorkspaceData; 
       open
       onClose={onClose}
       title={`Inscriptions — ${excursion.name}`}
-      description={data.me.isMaster ? "Cochez les voyageurs inscrits, toutes agences." : "Cochez vos clients inscrits."}
+      description={data.me.manages ? "Cochez les voyageurs inscrits, toutes agences." : "Cochez vos clients inscrits."}
       footer={
         <>
           <span className="mr-auto text-sm text-muted">{selected.size} sélectionné(s)</span>

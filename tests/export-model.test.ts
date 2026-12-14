@@ -22,7 +22,7 @@ const travelers = [
   t("B", "r2", "Mme", "MARTIN", "JULIE", { departureCity: "NANTES", saleStatus: "option" }),
   t("A", "r3", "", "", "", { isTourLeader: true, departureCity: "PARIS" }),
 ];
-const trip = { name: "Cap Test", reference: null, startDate: "2027-02-03", endDate: "2027-02-10", showDeparture: null };
+const trip = { name: "Cap Test", reference: null, startDate: "2027-02-03", endDate: "2027-02-10" };
 
 describe("merged rooming list", () => {
   const m = buildRooming(trip, agencies, rooms, travelers, new Date("2026-12-01"));

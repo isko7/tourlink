@@ -84,7 +84,7 @@ function AgencyRow({
         <div className="font-medium">{a.name}</div>
         <div className="flex items-center gap-2 text-xs text-muted">
           {a.shortName}
-          {a.isMaster && <Badge tone="accent">master</Badge>}
+          {a.isCreator && <Badge tone="accent">créateur du dossier</Badge>}
         </div>
       </td>
       <td className="px-3 py-2.5 tabular-nums">
@@ -104,9 +104,11 @@ function AgencyRow({
         </div>
       </td>
       <td className="px-3 py-2.5">
-        <Button size="sm" variant="ghost" onClick={onRemove} aria-label="Retirer" disabled={pending}>
-          <Trash className="size-3.5" />
-        </Button>
+        {!a.isCreator && (
+          <Button size="sm" variant="ghost" onClick={onRemove} aria-label="Retirer" disabled={pending}>
+            <Trash className="size-3.5" />
+          </Button>
+        )}
       </td>
     </tr>
   );

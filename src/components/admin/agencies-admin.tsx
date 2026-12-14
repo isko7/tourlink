@@ -96,11 +96,11 @@ function AgencyModal({ agency, onClose }: { agency: AgencyRow | null; onClose: (
       <form action={action} className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="label">Raison sociale *</label>
-          <input name="name" required defaultValue={agency?.name} className="field" placeholder="Simplon Voyages" />
+          <input name="name" required defaultValue={agency?.name} className="field" />
         </div>
         <div>
           <label className="label">Libellé court (légendes) *</label>
-          <input name="shortName" required defaultValue={agency?.shortName} className="field uppercase" placeholder="SIMPLON" />
+          <input name="shortName" required defaultValue={agency?.shortName} className="field uppercase" />
         </div>
         <div>
           <label className="label">Couleur dans les exports</label>
@@ -108,7 +108,7 @@ function AgencyModal({ agency, onClose }: { agency: AgencyRow | null; onClose: (
         </div>
         <div>
           <label className="label">Ville de départ habituelle</label>
-          <input name="defaultDeparture" defaultValue={agency?.defaultDeparture ?? ""} className="field uppercase" placeholder="NANTES" />
+          <input name="defaultDeparture" defaultValue={agency?.defaultDeparture ?? ""} className="field uppercase" />
         </div>
         <div className="flex flex-col justify-end gap-2 pb-1 text-sm">
           <label className="flex items-center gap-2">
