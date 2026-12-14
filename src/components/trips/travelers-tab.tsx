@@ -97,7 +97,7 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, prénom, n° de pièce…" className="field pl-9" />
         </div>
-        {data.me.isMaster && (
+        {data.me.manages && (
           <select value={agencyFilter} onChange={(e) => setAgencyFilter(e.target.value)} className="field w-auto">
             <option value="">Toutes les agences</option>
             {data.agencies.map((a) => (
@@ -128,7 +128,7 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Tout sélectionner" className="accent-[var(--accent)]" />
                 </th>
                 <th className="px-2 py-2 font-medium">Voyageur</th>
-                {data.me.isMaster && <th className="px-2 py-2 font-medium">Agence</th>}
+                {data.me.manages && <th className="px-2 py-2 font-medium">Agence</th>}
                 <th className="px-2 py-2 font-medium">Naissance</th>
                 <th className="px-2 py-2 font-medium">Nat.</th>
                 <th className="px-2 py-2 font-medium">Pièce</th>
@@ -160,7 +160,7 @@ export function TravelersTab({ data }: { data: WorkspaceData }) {
                       </div>
                       {t.maidenName && t.maidenName !== t.lastName && <div className="text-xs text-muted">née {t.maidenName}</div>}
                     </td>
-                    {data.me.isMaster && <td className="px-2 py-2">{a && <AgencyChip name={a.shortName} color={a.color} />}</td>}
+                    {data.me.manages && <td className="px-2 py-2">{a && <AgencyChip name={a.shortName} color={a.color} />}</td>}
                     <td className="px-2 py-2 tabular-nums">
                       {frDate(t.birthDate)}
                       {t.birthPlace && <div className="text-xs text-muted">{t.birthPlace}</div>}

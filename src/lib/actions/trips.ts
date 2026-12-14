@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { agencies, excursionRegistrations, excursions, rooms, tripAgencies, travelers, trips } from "@/db/schema";
-import { canActForAgency, canManageTrips, ForbiddenError, loadTripFor, NotFoundError } from "@/lib/auth/permissions";
+import { canActForAgency, canCreateTrips, ForbiddenError, loadTripFor, managesTrip, NotFoundError } from "@/lib/auth/permissions";
 import { requireActor, type Actor } from "@/lib/auth/session";
 import { civilityFromGender, genderFromCivility, matchKey, normCity, normNationality, upperName } from "@/lib/parsing/normalize";
 
@@ -41,7 +41,6 @@ const TripSchema = z
     endDate: isoDate,
     maxPax: z.coerce.number().int().min(1).max(10000).nullable(),
     status: z.enum(["draft", "open", "closed", "archived"]),
-    showDeparture: z.enum(["auto", "yes", "no"]),
     notes: z.string().max(4000).nullable(),
   })
   .refine((t) => t.endDate >= t.startDate, { message: "La date de retour précède la date de départ" });
@@ -54,17 +53,24 @@ function tripFromForm(form: FormData) {
     endDate: String(form.get("endDate") ?? ""),
     maxPax: opt(form.get("maxPax")),
     status: String(form.get("status") ?? "open"),
-    showDeparture: String(form.get("showDeparture") ?? "auto"),
     notes: opt(form.get("notes")),
   });
 }
 
 export async function createTrip(_: ActionResult, form: FormData): Promise<ActionResult> {
   const res = await guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError("Seules les agences master créent des dossiers.");
+    if (!canCreateTrips(actor)) throw new ForbiddenError("Seules les agences master créent des dossiers.");
     const t = tripFromForm(form);
     const agencyIds = new Set(form.getAll("agencyIds").map(String));
-    if (actor.agencyId) agencyIds.add(actor.agencyId);
+    // The creating agency owns the trip; the super admin, who has no agency, picks a master agency.
+    let ownerId = actor.agencyId;
+    if (actor.isSuperadmin) {
+      const chosen = String(form.get("ownerAgencyId") ?? "");
+      const owner = chosen ? await db.query.agencies.findFirst({ where: eq(agencies.id, chosen) }) : null;
+      if (!owner?.isMaster) return { error: "Choisissez l'agence créatrice du dossier." };
+      ownerId = owner.id;
+    }
+    if (ownerId) agencyIds.add(ownerId);
     const id = await db.transaction(async (tx) => {
       const [trip] = await tx
         .insert(trips)
@@ -75,9 +81,8 @@ export async function createTrip(_: ActionResult, form: FormData): Promise<Actio
           endDate: t.endDate,
           maxPax: t.maxPax,
           status: t.status,
-          showDeparture: t.showDeparture === "auto" ? null : t.showDeparture === "yes",
           notes: t.notes,
-          createdByAgencyId: actor.agencyId,
+          createdByAgencyId: ownerId,
           createdByUserId: actor.id,
         })
         .returning({ id: trips.id });
@@ -95,8 +100,8 @@ export async function createTrip(_: ActionResult, form: FormData): Promise<Actio
 
 export async function updateTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
     const t = tripFromForm(form);
     await db
       .update(trips)
@@ -107,7 +112,6 @@ export async function updateTrip(tripId: string, _: ActionResult, form: FormData
         endDate: t.endDate,
         maxPax: t.maxPax,
         status: t.status,
-        showDeparture: t.showDeparture === "auto" ? null : t.showDeparture === "yes",
         notes: t.notes,
         updatedAt: new Date(),
       })
@@ -119,8 +123,8 @@ export async function updateTrip(tripId: string, _: ActionResult, form: FormData
 
 export async function deleteTrip(tripId: string): Promise<ActionResult> {
   const res = await guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
     await db.delete(trips).where(eq(trips.id, tripId));
     return {};
   });
@@ -130,8 +134,8 @@ export async function deleteTrip(tripId: string): Promise<ActionResult> {
 
 export async function linkAgency(tripId: string, agencyId: string): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
     await db.insert(tripAgencies).values({ tripId, agencyId }).onConflictDoNothing();
     revalidatePath(`/trips/${tripId}`);
     return { ok: "Agence ajoutée." };
@@ -140,8 +144,9 @@ export async function linkAgency(tripId: string, agencyId: string): Promise<Acti
 
 export async function unlinkAgency(tripId: string, agencyId: string): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
+    if (agencyId === trip.createdByAgencyId) return { error: "L'agence qui a créé le dossier ne peut pas en être retirée." };
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(travelers)
@@ -159,8 +164,8 @@ export async function updateTripAgency(
   data: { quota: number | null; colorOverride: string | null },
 ): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
     const color = data.colorOverride?.replace("#", "").toUpperCase() ?? null;
     if (color && !/^[0-9A-F]{6}$/.test(color)) return { error: "Couleur invalide." };
     await db
@@ -201,13 +206,13 @@ export type TravelerInput = z.infer<typeof TravelerSchema>;
 
 export async function saveTraveler(tripId: string, travelerId: string | null, input: TravelerInput): Promise<ActionResult> {
   return guard(async (actor) => {
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
     const t = TravelerSchema.parse(input);
     if (!t.lastName && !t.firstName && !t.isTourLeader) return { error: "Le nom est obligatoire." };
     const cur = travelerId
       ? await db.query.travelers.findFirst({ where: and(eq(travelers.id, travelerId), eq(travelers.tripId, tripId)) })
       : null;
-    if (travelerId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Voyageur introuvable");
+    if (travelerId && (!cur || !canActForAgency(actor, trip, cur.agencyId))) throw new NotFoundError("Voyageur introuvable");
     // A manually entered record belongs to the creator's agency;
     // an existing record keeps its agency (only the super admin can change it).
     const agencyId = actor.isSuperadmin ? t.agencyId ?? cur?.agencyId : cur ? cur.agencyId : actor.agencyId;
@@ -247,13 +252,13 @@ export async function saveTraveler(tripId: string, travelerId: string | null, in
 
 export async function deleteTravelers(tripId: string, ids: string[]): Promise<ActionResult> {
   return guard(async (actor) => {
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
     if (!ids.length) return {};
     const rows = await db
       .select({ id: travelers.id, agencyId: travelers.agencyId })
       .from(travelers)
       .where(and(eq(travelers.tripId, tripId), inArray(travelers.id, ids)));
-    const allowed = rows.filter((r) => canActForAgency(actor, r.agencyId)).map((r) => r.id);
+    const allowed = rows.filter((r) => canActForAgency(actor, trip, r.agencyId)).map((r) => r.id);
     if (allowed.length) await db.delete(travelers).where(inArray(travelers.id, allowed));
     await removeEmptyRooms(tripId);
     revalidatePath(`/trips/${tripId}`);
@@ -288,10 +293,10 @@ const RoomSchema = z.object({
 /** Creates or updates a room and its occupants. */
 export async function saveRoom(tripId: string, roomId: string | null, input: z.infer<typeof RoomSchema>): Promise<ActionResult> {
   return guard(async (actor) => {
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
     const r = RoomSchema.parse(input);
     const cur = roomId ? await db.query.rooms.findFirst({ where: and(eq(rooms.id, roomId), eq(rooms.tripId, tripId)) }) : null;
-    if (roomId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Chambre introuvable");
+    if (roomId && (!cur || !canActForAgency(actor, trip, cur.agencyId))) throw new NotFoundError("Chambre introuvable");
     // New room: the user's agency. Existing room: its original agency.
     const agencyId = cur ? cur.agencyId : actor.isSuperadmin ? r.agencyId : actor.agencyId;
     if (!agencyId) return { error: "Choisissez l'agence." };
@@ -325,9 +330,9 @@ export async function saveRoom(tripId: string, roomId: string | null, input: z.i
 
 export async function deleteRoom(tripId: string, roomId: string): Promise<ActionResult> {
   return guard(async (actor) => {
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
     const cur = await db.query.rooms.findFirst({ where: and(eq(rooms.id, roomId), eq(rooms.tripId, tripId)) });
-    if (!cur || !canActForAgency(actor, cur.agencyId)) throw new NotFoundError("Chambre introuvable");
+    if (!cur || !canActForAgency(actor, trip, cur.agencyId)) throw new NotFoundError("Chambre introuvable");
     await db.delete(rooms).where(eq(rooms.id, roomId));
     revalidatePath(`/trips/${tripId}`);
     return { ok: "Chambre supprimée (les voyageurs restent dans le dossier, sans chambre)." };
@@ -349,8 +354,8 @@ const ExcursionSchema = z.object({
 
 export async function saveExcursion(tripId: string, excursionId: string | null, input: z.infer<typeof ExcursionSchema>): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError("Seules les agences master gèrent les excursions.");
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError("Seules les agences master gèrent les excursions.");
     const e = ExcursionSchema.parse(input);
     if (excursionId) {
       await db.update(excursions).set({ ...e, updatedAt: new Date() }).where(and(eq(excursions.id, excursionId), eq(excursions.tripId, tripId)));
@@ -368,8 +373,8 @@ export async function saveExcursion(tripId: string, excursionId: string | null, 
 
 export async function deleteExcursion(tripId: string, excursionId: string): Promise<ActionResult> {
   return guard(async (actor) => {
-    if (!canManageTrips(actor)) throw new ForbiddenError();
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
+    if (!managesTrip(actor, trip)) throw new ForbiddenError();
     await db.delete(excursions).where(and(eq(excursions.id, excursionId), eq(excursions.tripId, tripId)));
     revalidatePath(`/trips/${tripId}`);
     return { ok: "Excursion supprimée." };
@@ -382,10 +387,10 @@ export async function deleteExcursion(tripId: string, excursionId: string): Prom
  */
 export async function setRegistrations(tripId: string, excursionId: string, travelerIds: string[]): Promise<ActionResult> {
   return guard(async (actor) => {
-    await loadTripFor(actor, tripId);
+    const trip = await loadTripFor(actor, tripId);
     const exc = await db.query.excursions.findFirst({ where: and(eq(excursions.id, excursionId), eq(excursions.tripId, tripId)) });
     if (!exc) throw new NotFoundError("Excursion introuvable");
-    const scopeCond = actor.isMaster
+    const scopeCond = managesTrip(actor, trip)
       ? eq(travelers.tripId, tripId)
       : and(eq(travelers.tripId, tripId), eq(travelers.agencyId, actor.agencyId!));
     const scope = await db.select({ id: travelers.id }).from(travelers).where(scopeCond);

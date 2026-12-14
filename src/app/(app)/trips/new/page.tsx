@@ -28,7 +28,8 @@ export default async function NewTripPage() {
         <TripForm
           action={createTrip}
           submitLabel="Créer le dossier"
-          agencies={list.map((a) => ({ id: a.id, name: a.name, isMaster: a.isMaster, mine: a.id === actor.agencyId }))}
+          agencies={list.map((a) => ({ id: a.id, name: a.name, mine: a.id === actor.agencyId }))}
+          ownerChoices={actor.isSuperadmin ? list.filter((a) => a.isMaster).map((a) => ({ id: a.id, name: a.name })) : undefined}
         />
       </Card>
     </div>

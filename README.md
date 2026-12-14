@@ -13,24 +13,29 @@ The user interface is in French (it is used by French agencies); the code and do
 | **APIS** | Per-agency import, automatic matching with existing travelers (tolerant to case, accents, hyphens and word order), completeness and document validity checks (6 months after return). |
 | **Excursions** | Created by masters; each agency signs up its clients manually or by importing its list. |
 | **Merged exports** | Rooming list as **Word / PDF / Excel** (per-agency colors, legend, automatic departure column); APIS as **Excel / CSV / PDF**; excursions **one at a time or all at once** (one sheet or page per excursion). |
-| **Permissions** | Super admin, master agencies, partner agencies; admins and users per agency. A partner agency only sees its own clients and the trip's overall fill rate (X / max). |
+| **Permissions** | Super admin, master agencies (managers of the trips they create), participating agencies; admins and users per agency. A non-managing agency only sees its own clients and the trip's overall fill rate (X / max). |
 | **History** | Every import is logged (file, agency, user, created / updated / deleted, warnings). |
 | **UI** | Next.js + Tailwind, light / dark theme (follows the system by default, toggle in the menu bar). |
 
 ### Roles
 
-| Action | Super admin | Master agency | Partner agency |
+A master agency can create trips, and it **manages only the trips it created**: there it sees every client and edits the trip, its agencies and its excursions. On a trip created by another agency, it is a regular participant. Agencies do not see which other agencies are masters; every trip shows which agency created it.
+
+| Action | Super admin | Creating agency (on its trip) | Any other participating agency |
 |---|:-:|:-:|:-:|
 | Manage agencies | ✓ | | |
 | Manage users | all | admin: own agency | admin: own agency |
-| Create / edit a trip, its agencies and excursions | ✓ | ✓ | |
-| See trips | all | all | the ones it takes part in |
+| Create a trip | ✓ (picks the creating master agency) | master agencies | |
+| Edit the trip, its agencies and excursions | ✓ | ✓ | |
+| See the trip | all | ✓ | when linked to it |
 | See travelers | all | all | its own + trip total |
 | Import a file | on behalf of the chosen agency | on its own behalf | on its own behalf |
 | Manual entry (traveler, room) | for the chosen agency | attached to its agency | attached to its agency |
 | Edit / delete rows | all | all | its own |
 | Manage excursion sign-ups | all | all | its own |
 | Exports | merged | merged | its own data |
+
+When a trip is created, every active agency is checked as a participant by default. The departure column of the rooming list appears automatically as soon as travelers leave from at least two different cities.
 
 ## Architecture
 

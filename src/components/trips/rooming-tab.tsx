@@ -39,7 +39,7 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
       <CardHeader
         title="Répartition des chambres"
         description={
-          data.me.isMaster
+          data.me.manages
             ? "Toutes les agences. La couleur de chaque agence est reprise dans l'export Word / PDF."
             : "Vos chambres uniquement. Recharger votre rooming list remplace vos chambres actuelles."
         }
@@ -97,7 +97,7 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
                         )}
                       </span>
                       {deps.length > 0 && <span className="text-xs text-muted">Départ {deps.join(" / ")}</span>}
-                      {agency && data.me.isMaster && <AgencyChip name={agency.shortName} color={agency.color} className="w-24" />}
+                      {agency && data.me.manages && <AgencyChip name={agency.shortName} color={agency.color} className="w-24" />}
                       <button
                         onClick={() => setRoomModal({ room: r })}
                         className="rounded-md p-1 text-muted opacity-0 transition hover:bg-surface hover:text-fg group-hover:opacity-100 focus:opacity-100"
@@ -121,13 +121,13 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
                 {unassigned.map((t) => (
                   <span key={t.id} className="rounded-lg border border-border px-2 py-1 text-sm">
                     {travelerName(t)}
-                    {data.me.isMaster && <span className="ml-1.5 text-xs text-muted">{agencyById.get(t.agencyId)?.shortName}</span>}
+                    {data.me.manages && <span className="ml-1.5 text-xs text-muted">{agencyById.get(t.agencyId)?.shortName}</span>}
                   </span>
                 ))}
               </div>
             </section>
           )}
-          {data.me.isMaster && (
+          {data.me.manages && (
             <section className="flex flex-wrap gap-x-5 gap-y-1 px-5 py-3 text-xs text-muted">
               {data.agencies.map((a) => {
                 const c = data.totals.byAgency[a.id];

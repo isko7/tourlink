@@ -23,9 +23,9 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
     { key: "rooming", label: "Rooming list", count: data.rooms.length },
     { key: "travelers", label: "Voyageurs & APIS", count: data.travelers.length },
     { key: "excursions", label: "Excursions", count: data.excursions.length },
-    ...(me.isMaster ? [{ key: "agencies" as Tab, label: "Agences", count: data.agencies.length }] : []),
+    ...(me.manages ? [{ key: "agencies" as Tab, label: "Agences", count: data.agencies.length }] : []),
     { key: "history", label: "Historique" },
-    ...(me.isMaster ? [{ key: "settings" as Tab, label: "Paramètres" }] : []),
+    ...(me.manages ? [{ key: "settings" as Tab, label: "Paramètres" }] : []),
   ];
   const [tab, setTab] = useState<Tab>(tabs.some((t) => t.key === initialTab) ? initialTab : "rooming");
   const select = (t: Tab) => {
@@ -56,11 +56,12 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
                 <CalendarDays className="size-4" /> {dateRange(trip.startDate, trip.endDate)} · {nights(trip.startDate, trip.endDate)} nuits
               </span>
               {trip.reference && <span className="font-mono text-xs">{trip.reference}</span>}
+              {data.createdBy && <span>Créé par {data.createdBy}</span>}
             </div>
           </div>
           <ExportMenu
             variant="primary"
-            label={me.isMaster ? "Exports fusionnés" : "Exporter mes données"}
+            label={me.manages ? "Exports fusionnés" : "Exporter mes données"}
             items={[
               { label: "Rooming list", hint: "Word", href: exportUrl(trip.id, "rooming", "docx") },
               { label: "Rooming list", hint: "PDF", href: exportUrl(trip.id, "rooming", "pdf") },
@@ -83,10 +84,10 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
         <Kpi icon={<Users className="size-4" />} label="Clients du voyage">
           <FillBar value={totals.pax} max={trip.maxPax} />
           <p className="mt-1 text-xs text-muted">
-            {me.isMaster ? (totals.tl ? `+ ${totals.tl} tour leader` : "Aucun tour leader") : `dont ${mine} de votre agence`}
+            {me.manages ? (totals.tl ? `+ ${totals.tl} tour leader` : "Aucun tour leader") : `dont ${mine} de votre agence`}
           </p>
         </Kpi>
-        <Kpi icon={<BedDouble className="size-4" />} label={me.isMaster ? "Chambres" : "Vos chambres"}>
+        <Kpi icon={<BedDouble className="size-4" />} label={me.manages ? "Chambres" : "Vos chambres"}>
           <p className="text-xl font-semibold tabular-nums">{data.rooms.length}</p>
           <p className="text-xs text-muted">{data.travelers.filter((t) => !t.roomId).length} voyageur(s) sans chambre</p>
         </Kpi>
@@ -100,7 +101,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
         <Kpi icon={<Mountain className="size-4" />} label="Excursions">
           <p className="text-xl font-semibold tabular-nums">{data.excursions.length}</p>
           <p className="text-xs text-muted">
-            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s){me.isMaster ? "" : " de vos clients"}
+            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s){me.manages ? "" : " de vos clients"}
           </p>
         </Kpi>
       </div>
@@ -126,10 +127,10 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
       {tab === "rooming" && <RoomingTab data={data} />}
       {tab === "travelers" && <TravelersTab data={data} />}
       {tab === "excursions" && <ExcursionsTab data={data} />}
-      {tab === "agencies" && me.isMaster && <AgenciesTab data={data} />}
+      {tab === "agencies" && me.manages && <AgenciesTab data={data} />}
       {tab === "history" && <HistoryTab data={data} />}
-      {tab === "settings" && me.isMaster && <SettingsTab data={data} />}
-      {!me.isMaster && (
+      {tab === "settings" && me.manages && <SettingsTab data={data} />}
+      {!me.manages && (
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <UserRound className="size-3.5" /> Vous ne voyez et ne modifiez que les clients de votre agence.
         </p>

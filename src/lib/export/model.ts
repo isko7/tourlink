@@ -48,7 +48,6 @@ export interface ExportTrip {
   reference: string | null;
   startDate: string;
   endDate: string;
-  showDeparture: boolean | null;
 }
 
 export interface ExportExcursion {
@@ -139,8 +138,8 @@ export function buildRooming(
   now = new Date(),
 ): RoomingModel {
   const agencyById = new Map(agencies.map((a) => [a.id, a]));
-  const showDeparture =
-    trip.showDeparture ?? new Set(travelers.map((t) => t.departureCity).filter(Boolean)).size > 1;
+  // The departure column only appears when travelers leave from at least two different cities.
+  const showDeparture = new Set(travelers.map((t) => t.departureCity).filter(Boolean)).size > 1;
   const byRoom = new Map<string, ExportTraveler[]>();
   for (const t of [...travelers].sort((a, b) => a.position - b.position)) {
     if (t.roomId) byRoom.set(t.roomId, [...(byRoom.get(t.roomId) ?? []), t]);

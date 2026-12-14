@@ -90,8 +90,6 @@ export const trips = pgTable(
     endDate: date("end_date", { mode: "string" }).notNull(),
     maxPax: integer("max_pax"),
     status: tripStatus("status").notNull().default("open"),
-    /** Show the departure column in the rooming list (automatic when null). */
-    showDeparture: boolean("show_departure"),
     notes: text("notes"),
     createdByAgencyId: uuid("created_by_agency_id").references(() => agencies.id, { onDelete: "set null" }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),

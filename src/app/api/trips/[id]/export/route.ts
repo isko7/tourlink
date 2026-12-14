@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadTripFor } from "@/lib/auth/permissions";
+import { loadTripFor, visibleAgencyFilter } from "@/lib/auth/permissions";
 import { apiHandler } from "@/lib/api";
 import { roomingDocx } from "@/lib/export/docx";
 import { loadExportData } from "@/lib/export/load";
@@ -29,13 +29,13 @@ function slug(s: string) {
 /** Merged exports: rooming list, APIS, excursions (one or all). */
 export const GET = apiHandler<{ params: Promise<{ id: string }> }>(async (req, ctx, actor) => {
   const { id } = await ctx.params;
-  await loadTripFor(actor, id);
+  const trip = await loadTripFor(actor, id);
   const url = new URL(req.url);
   const type = url.searchParams.get("type");
   const format = url.searchParams.get("format") ?? "xlsx";
   const excursionId = url.searchParams.get("excursionId") ?? "all";
-  // Non-master agencies only export their own clients.
-  const data = await loadExportData(id, actor.isMaster ? null : actor.agencyId);
+  // Agencies that do not manage the trip only export their own clients.
+  const data = await loadExportData(id, visibleAgencyFilter(actor, trip));
   const day = new Date().toISOString().slice(0, 10).split("-").reverse().join(".");
   const base = slug(data.trip.name);
 

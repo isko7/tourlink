@@ -16,9 +16,20 @@ export class NotFoundError extends Error {
   }
 }
 
-/** Create / edit / delete trips, manage a trip's excursions and agencies. */
-export function canManageTrips(a: Actor) {
+type TripOwner = { createdByAgencyId: string | null };
+
+/** Create trips: master agencies and the super admin. */
+export function canCreateTrips(a: Actor) {
   return a.isMaster;
+}
+
+/**
+ * Manage a trip (see every client, edit the trip, its agencies and excursions):
+ * the super admin, or a master agency on the trips it created. On other trips,
+ * a master agency is a regular participant.
+ */
+export function managesTrip(a: Actor, trip: TripOwner) {
+  return a.isSuperadmin || (a.isMaster && a.agencyId != null && trip.createdByAgencyId === a.agencyId);
 }
 
 /** Manage an agency's users. */
@@ -26,14 +37,14 @@ export function canManageUsersOf(a: Actor, agencyId: string) {
   return a.isSuperadmin || (a.role === "admin" && a.agencyId === agencyId);
 }
 
-/** Master agencies see every traveler; others only their own. */
-export function visibleAgencyFilter(a: Actor): string | null {
-  return a.isMaster ? null : a.agencyId;
+/** Agency whose data the user is limited to on this trip (null: every agency). */
+export function visibleAgencyFilter(a: Actor, trip: TripOwner): string | null {
+  return managesTrip(a, trip) ? null : a.agencyId;
 }
 
-/** Can act (import, entry, deletion) on behalf of this agency. */
-export function canActForAgency(a: Actor, agencyId: string) {
-  return a.isMaster || a.agencyId === agencyId;
+/** Can act (entry, edit, deletion) on this agency's data within the trip. */
+export function canActForAgency(a: Actor, trip: TripOwner, agencyId: string) {
+  return managesTrip(a, trip) || a.agencyId === agencyId;
 }
 
 /** Loads a trip, checking the user has access to it. */
@@ -41,7 +52,7 @@ export async function loadTripFor(a: Actor, tripId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(tripId)) throw new NotFoundError("Dossier introuvable");
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });
   if (!trip) throw new NotFoundError("Dossier introuvable");
-  if (a.isMaster) return trip;
+  if (a.isSuperadmin || (a.agencyId && trip.createdByAgencyId === a.agencyId)) return trip;
   if (!a.agencyId) throw new ForbiddenError();
   const link = await db.query.tripAgencies.findFirst({
     where: and(eq(tripAgencies.tripId, tripId), eq(tripAgencies.agencyId, a.agencyId)),
