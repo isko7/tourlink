@@ -1,0 +1,70 @@
+import { notFound } from "next/navigation";
+import { and, asc, eq, notInArray } from "drizzle-orm";
+import { db } from "@/db";
+import { agencies } from "@/db/schema";
+import { loadTripFor, NotFoundError } from "@/lib/auth/permissions";
+import { requireActor } from "@/lib/auth/session";
+import { loadTripView } from "@/lib/data/trips";
+import { aiAvailable } from "@/lib/parsing/ai";
+import { TripWorkspace } from "@/components/trips/workspace";
+import type { Tab } from "@/components/trips/types";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const actor = await requireActor();
+  try {
+    const trip = await loadTripFor(actor, (await params).id);
+    return { title: trip.name };
+  } catch {
+    return { title: "Dossier" };
+  }
+}
+
+export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+  const actor = await requireActor();
+  const { id } = await params;
+  let trip;
+  try {
+    trip = await loadTripFor(actor, id);
+  } catch (e) {
+    if (e instanceof NotFoundError) notFound();
+    throw e;
+  }
+  const view = await loadTripView(actor, id);
+  const linked = view.agencies.map((a) => a.id);
+  const others = actor.isMaster
+    ? await db
+        .select({ id: agencies.id, name: agencies.name })
+        .from(agencies)
+        .where(linked.length ? and(eq(agencies.active, true), notInArray(agencies.id, linked)) : eq(agencies.active, true))
+        .orderBy(asc(agencies.name))
+    : [];
+  const { tab } = await searchParams;
+
+  return (
+    <TripWorkspace
+      initialTab={(tab as Tab) ?? "rooming"}
+      data={{
+        trip: {
+          id: trip.id,
+          name: trip.name,
+          reference: trip.reference,
+          startDate: trip.startDate,
+          endDate: trip.endDate,
+          maxPax: trip.maxPax,
+          status: trip.status,
+          showDeparture: trip.showDeparture,
+          notes: trip.notes,
+        },
+        me: { isMaster: actor.isMaster, agencyId: actor.agencyId, isSuperadmin: actor.isSuperadmin },
+        agencies: view.agencies,
+        otherAgencies: others,
+        travelers: view.travelers,
+        rooms: view.rooms,
+        excursions: view.excursions,
+        totals: view.totals,
+        imports: view.imports,
+        aiAvailable: aiAvailable(),
+      }}
+    />
+  );
+}

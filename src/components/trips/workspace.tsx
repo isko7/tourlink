@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowLeft, BedDouble, CalendarDays, IdCard, Mountain, UserRound, Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
+import { dateRange, nights, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
+import { FillBar } from "./fill-bar";
+import { exportUrl, ExportMenu } from "./export-menu";
+import { RoomingTab } from "./rooming-tab";
+import { TravelersTab } from "./travelers-tab";
+import { ExcursionsTab } from "./excursions-tab";
+import { AgenciesTab } from "./agencies-tab";
+import { HistoryTab } from "./history-tab";
+import { SettingsTab } from "./settings-tab";
+import type { Tab, WorkspaceData } from "./types";
+
+export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initialTab: Tab }) {
+  const { trip, me, totals } = data;
+  const tabs: { key: Tab; label: string; count?: number }[] = [
+    { key: "rooming", label: "Rooming list", count: data.rooms.length },
+    { key: "travelers", label: "Voyageurs & APIS", count: data.travelers.length },
+    { key: "excursions", label: "Excursions", count: data.excursions.length },
+    ...(me.isMaster ? [{ key: "agencies" as Tab, label: "Agences", count: data.agencies.length }] : []),
+    { key: "history", label: "Historique" },
+    ...(me.isMaster ? [{ key: "settings" as Tab, label: "Paramètres" }] : []),
+  ];
+  const [tab, setTab] = useState<Tab>(tabs.some((t) => t.key === initialTab) ? initialTab : "rooming");
+  const select = (t: Tab) => {
+    setTab(t);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", t);
+    window.history.replaceState(null, "", url);
+  };
+
+  const mine = me.agencyId ? totals.byAgency[me.agencyId]?.pax ?? 0 : 0;
+  const visible = data.travelers.filter((t) => !t.isTourLeader);
+  const apisDone = visible.filter((t) => t.birthDate && t.docNumber && t.docExpiryDate && t.nationality).length;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+          <ArrowLeft className="size-4" /> Dossiers
+        </Link>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{trip.name}</h1>
+              <Badge tone={STATUS_TONE[trip.status]}>{STATUS_LABEL[trip.status]}</Badge>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="size-4" /> {dateRange(trip.startDate, trip.endDate)} · {nights(trip.startDate, trip.endDate)} nuits
+              </span>
+              {trip.reference && <span className="font-mono text-xs">{trip.reference}</span>}
+            </div>
+          </div>
+          <ExportMenu
+            variant="primary"
+            label={me.isMaster ? "Exports fusionnés" : "Exporter mes données"}
+            items={[
+              { label: "Rooming list", hint: "Word", href: exportUrl(trip.id, "rooming", "docx") },
+              { label: "Rooming list", hint: "PDF", href: exportUrl(trip.id, "rooming", "pdf") },
+              { label: "Rooming list", hint: "Excel", href: exportUrl(trip.id, "rooming", "xlsx") },
+              { label: "APIS", hint: "Excel", href: exportUrl(trip.id, "apis", "xlsx") },
+              { label: "APIS", hint: "CSV", href: exportUrl(trip.id, "apis", "csv") },
+              { label: "APIS", hint: "PDF", href: exportUrl(trip.id, "apis", "pdf") },
+              ...(data.excursions.length
+                ? [
+                    { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },
+                    { label: "Toutes les excursions", hint: "PDF", href: exportUrl(trip.id, "excursion", "pdf", "all") },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi icon={<Users className="size-4" />} label="Clients du voyage">
+          <FillBar value={totals.pax} max={trip.maxPax} />
+          <p className="mt-1 text-xs text-muted">
+            {me.isMaster ? (totals.tl ? `+ ${totals.tl} tour leader` : "Aucun tour leader") : `dont ${mine} de votre agence`}
+          </p>
+        </Kpi>
+        <Kpi icon={<BedDouble className="size-4" />} label={me.isMaster ? "Chambres" : "Vos chambres"}>
+          <p className="text-xl font-semibold tabular-nums">{data.rooms.length}</p>
+          <p className="text-xs text-muted">{data.travelers.filter((t) => !t.roomId).length} voyageur(s) sans chambre</p>
+        </Kpi>
+        <Kpi icon={<IdCard className="size-4" />} label="APIS complets">
+          <p className="text-xl font-semibold tabular-nums">
+            {apisDone}
+            <span className="text-sm font-normal text-muted"> / {visible.length}</span>
+          </p>
+          <p className="text-xs text-muted">naissance, nationalité, pièce et expiration</p>
+        </Kpi>
+        <Kpi icon={<Mountain className="size-4" />} label="Excursions">
+          <p className="text-xl font-semibold tabular-nums">{data.excursions.length}</p>
+          <p className="text-xs text-muted">
+            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s){me.isMaster ? "" : " de vos clients"}
+          </p>
+        </Kpi>
+      </div>
+
+      <div className="border-b border-border">
+        <nav className="-mb-px flex gap-1 overflow-x-auto">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => select(t.key)}
+              className={cn(
+                "flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition",
+                tab === t.key ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg",
+              )}
+            >
+              {t.label}
+              {t.count !== undefined && <span className="rounded-full bg-surface-2 px-1.5 text-xs tabular-nums text-muted">{t.count}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {tab === "rooming" && <RoomingTab data={data} />}
+      {tab === "travelers" && <TravelersTab data={data} />}
+      {tab === "excursions" && <ExcursionsTab data={data} />}
+      {tab === "agencies" && me.isMaster && <AgenciesTab data={data} />}
+      {tab === "history" && <HistoryTab data={data} />}
+      {tab === "settings" && me.isMaster && <SettingsTab data={data} />}
+      {!me.isMaster && (
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <UserRound className="size-3.5" /> Vous ne voyez et ne modifiez que les clients de votre agence.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Kpi({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <Card className="px-4 py-3">
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+        {icon} {label}
+      </div>
+      {children}
+    </Card>
+  );
+}

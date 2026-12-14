@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Dark mode driven by the .dark class on <html> (set before first paint). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --fg: #111827;
+  --muted: #5b6474;
+  --border: #e3e6eb;
+  --accent: #2f5bd3;
+  --accent-hover: #2549b0;
+  --accent-soft: #e8eefc;
+  --accent-fg: #ffffff;
+  --danger: #c62828;
+  --danger-soft: #fdecec;
+  --success: #1e7d4f;
+  --success-soft: #e6f5ed;
+  --warning: #9a6700;
+  --warning-soft: #fff4d6;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f1216;
+  --surface: #171b21;
+  --surface-2: #1f242c;
+  --fg: #e7eaee;
+  --muted: #98a1ae;
+  --border: #2a303a;
+  --accent: #7c9cf5;
+  --accent-hover: #9ab3f8;
+  --accent-soft: #1d2740;
+  --accent-fg: #0f1216;
+  --danger: #f28b82;
+  --danger-soft: #3a1f1f;
+  --success: #6fcf97;
+  --success-soft: #16301f;
+  --warning: #f2c14e;
+  --warning-soft: #332a12;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+/* Consistent form fields (components layer: utility classes still take precedence) */
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60;
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-medium text-muted;
+  }
+}
