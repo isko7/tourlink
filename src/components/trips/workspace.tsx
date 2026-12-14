@@ -71,8 +71,12 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
               { label: "Rooming list", hint: "Excel", href: exportUrl(trip.id, "rooming", "xlsx") },
               ...(data.excursions.length
                 ? [
-                    { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },
                     { label: "Toutes les excursions", hint: "PDF", href: exportUrl(trip.id, "excursion", "pdf", "all") },
+                    { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },
+                    ...data.excursions.flatMap((e) => [
+                      { label: e.name, hint: "PDF", href: exportUrl(trip.id, "excursion", "pdf", e.id) },
+                      { label: e.name, hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", e.id) },
+                    ]),
                   ]
                 : []),
             ]}
