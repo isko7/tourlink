@@ -82,9 +82,9 @@ export const trips = pgTable(
   "trips",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Free-form internal reference (e.g. 27CAPVERT). */
+    /** Free-form internal reference. */
     reference: text("reference"),
-    /** Destination / title shown in exports (e.g. CAP VERT). */
+    /** Destination / title shown in exports. */
     name: text("name").notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }).notNull(),

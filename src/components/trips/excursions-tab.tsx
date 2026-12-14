@@ -188,7 +188,7 @@ function ExcursionModal({ data, excursion, onClose }: { data: WorkspaceData; exc
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="label">Nom de l'excursion *</label>
-          <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Cratère de Viana" className="field" autoFocus />
+          <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} className="field" autoFocus />
         </div>
         <div>
           <label className="label">Date</label>

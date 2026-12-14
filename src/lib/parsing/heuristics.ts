@@ -99,7 +99,7 @@ export function parseRooming(doc: ExtractedDoc): ParseResult {
         lastRoom = [p];
         continue;
       }
-      // Birth dates on the next line: "(09/02/1953)"
+      // Birth dates on the next line: "(dd/mm/yyyy)"
       if (lastRoom.length && row.cells.every((c) => /^\(?\s*\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\s*\)?$/.test(c))) {
         const missing = lastRoom.filter((p) => !p.birthDate);
         row.cells.forEach((c, i) => {

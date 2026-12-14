@@ -40,11 +40,11 @@ export function TripForm({
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <label className="label" htmlFor="name">Destination / intitulé *</label>
-          <input id="name" name="name" required defaultValue={initial?.name} placeholder="CAP VERT" className="field" />
+          <input id="name" name="name" required defaultValue={initial?.name} className="field" />
         </div>
         <div>
           <label className="label" htmlFor="reference">Référence</label>
-          <input id="reference" name="reference" defaultValue={initial?.reference ?? ""} placeholder="27CAPVERT" className="field font-mono" />
+          <input id="reference" name="reference" defaultValue={initial?.reference ?? ""} className="field font-mono" />
         </div>
         <div>
           <label className="label" htmlFor="startDate">Départ *</label>

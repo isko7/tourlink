@@ -79,7 +79,7 @@ export const ROOM_TYPE_LABEL: Record<ExportRoom["type"], string> = {
 };
 const SALE_LABEL = { confirmed: "", request: "Request", option: "Option" } as const;
 
-/** "Mr LE MEN HENRI", "TL", "Mr BOMPAIS PATRICE (Tour Leader)", "… [Option]". */
+/** Title + LAST NAME + first name; "TL" for an unnamed tour leader; "(Tour Leader)" and "[Option]" / "[Request]" suffixes. */
 export function displayName(t: ExportTraveler): string {
   const name = [t.civility, t.lastName, t.firstName].filter(Boolean).join(" ").trim();
   let s = t.isTourLeader ? (t.lastName || t.firstName ? `${name} (Tour Leader)` : "TL") : name;
