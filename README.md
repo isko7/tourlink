@@ -89,7 +89,7 @@ Deux environnements, chacun avec **sa propre base** :
 | | Branche Git | Vercel | Base |
 |---|---|---|---|
 | **Production** | `main` | environnement *Production* (votre domaine) | base de production |
-| **Développement / recette** | `develop` | environnement *Preview* de la branche `develop` (URL fixe, ex. `dev.votre-domaine.fr`) | base de développement (branche Neon) |
+| **Développement / recette** | `dev` | environnement *Preview* de la branche `dev` (URL fixe, ex. `dev.votre-domaine.fr`) | base de développement (branche Neon) |
 
 Les autres branches et les pull requests obtiennent aussi une URL de prévisualisation sur la base de développement.
 
@@ -100,11 +100,11 @@ Mise en place, une seule fois :
    - `DATABASE_URL` : URL *pooled* de la base de prod, cochée **Production** seulement ; URL de la branche de dev, cochée **Preview** ;
    - `ANTHROPIC_API_KEY` (et `ANTHROPIC_MODEL` si besoin) : Production et Preview ;
    - `MAX_UPLOAD_MB=4`.
-4. **Settings → Domains** : votre domaine sur `main`, un sous-domaine (ex. `dev.`) rattaché à la branche `develop`.
+4. **Settings → Domains** : votre domaine sur `main`, un sous-domaine (ex. `dev.`) rattaché à la branche `dev`.
 5. Créer le super-administrateur de chaque base, depuis votre poste :
    `DATABASE_URL=<url> SEED_SUPERADMIN_EMAIL=... SEED_SUPERADMIN_PASSWORD=... npm run db:seed`
 
-Ensuite, chaque `git push` déploie automatiquement, et **les migrations s'appliquent à la base de l'environnement concerné avant le build** (`vercel.json` : `npm run db:migrate && npm run build`). Circuit conseillé : développer sur `develop` (ou des branches de fonctionnalité fusionnées dans `develop`), valider sur l'URL de dev, puis fusionner `develop` dans `main` pour mettre en production.
+Ensuite, chaque `git push` déploie automatiquement, et **les migrations s'appliquent à la base de l'environnement concerné avant le build** (`vercel.json` : `npm run db:migrate && npm run build`). Circuit conseillé : développer sur `dev` (ou des branches de fonctionnalité fusionnées dans `dev`), valider sur l'URL de dev, puis fusionner `dev` dans `main` pour mettre en production.
 
 Contraintes Vercel prises en compte :
 - requêtes limitées à 4,5 Mo : import limité à 4 Mo par fichier (message explicite au-delà) ;
