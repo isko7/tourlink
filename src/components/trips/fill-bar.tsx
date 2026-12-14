@@ -9,7 +9,12 @@ export function FillBar({ value, max, className }: { value: number; max: number 
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="font-semibold tabular-nums text-fg">
           {value}
-          {max != null && <span className="font-normal text-muted"> / {max}</span>}
+          <span className="font-normal text-muted"> / </span>
+          {max != null ? (
+            <span className="font-normal text-muted">{max}</span>
+          ) : (
+            <span className="font-normal text-muted" title="Pas de nombre de places maximum">∞</span>
+          )}
         </span>
         {max != null && <span className={cn("tabular-nums", over ? "text-danger" : "text-muted")}>{over ? "complet +" : `${pct} %`}</span>}
       </div>

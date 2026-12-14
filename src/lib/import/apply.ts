@@ -8,7 +8,7 @@ import { planImport, type ExistingTraveler, type ImportPlan } from "./plan";
 
 export interface ImportScope {
   tripId: string;
-  /** Agence dont les données sont écrasées. Null = toutes les agences (excursion importée par une agence master). */
+  /** Agence dont les données sont écrasées (null : toutes, utilisé pour les aperçus globaux). */
   agencyId: string | null;
   kind: ImportKindCode;
   excursionId?: string | null;
@@ -73,8 +73,8 @@ export interface CommitInput {
   excluded: number[];
   removeMissing: boolean;
   defaults: ImportDefaults;
-  /** Agence à laquelle rattacher les nouveaux voyageurs. Null : les personnes inconnues sont ignorées. */
-  createAgencyId: string | null;
+  /** Agence à laquelle rattacher les nouveaux voyageurs. */
+  createAgencyId: string;
   /** Agence inscrite dans l'historique des imports. */
   logAgencyId: string;
   userId: string;
@@ -144,6 +144,7 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
       const p = people[row.index];
       if (row.action === "skip") {
         resultIds.push(null);
+        stats.skipped++;
         continue;
       }
       const roomId = p.roomRef ? roomIds.get(p.roomRef) ?? null : null;
@@ -188,9 +189,6 @@ export async function commitImport(input: CommitInput): Promise<CommitStats> {
         await tx.update(travelers).set(set).where(eq(travelers.id, row.travelerId));
         resultIds.push(row.travelerId);
         stats.updated++;
-      } else if (!input.createAgencyId) {
-        resultIds.push(null);
-        stats.skipped++;
       } else {
         insertIndexes.push(row.index);
         toInsert.push({

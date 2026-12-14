@@ -12,7 +12,8 @@ import { travelerName, type WorkspaceData } from "./types";
 type RoomType = Room["type"];
 
 export function RoomModal({ open, onClose, data, room }: { open: boolean; onClose: () => void; data: WorkspaceData; room: Room | null }) {
-  const defaultAgency = room?.agencyId ?? data.agencies.find((a) => a.id === data.me.agencyId)?.id ?? data.agencies[0]?.id ?? "";
+  // Nouvelle chambre : agence de l'utilisateur (choix libre pour le super-admin) ; chambre existante : son agence.
+  const defaultAgency = room?.agencyId ?? (data.me.isSuperadmin ? data.agencies[0]?.id : data.me.agencyId) ?? "";
   const [agencyId, setAgencyId] = useState(defaultAgency);
   const [type, setType] = useState<RoomType>(room?.type ?? "double");
   const [selected, setSelected] = useState<Set<string>>(
@@ -42,7 +43,7 @@ export function RoomModal({ open, onClose, data, room }: { open: boolean; onClos
   const submit = () =>
     start(async () => {
       setError(null);
-      const r = await saveRoom(data.trip.id, room?.id ?? null, { agencyId, type, travelerIds: [...selected] });
+      const r = await saveRoom(data.trip.id, room?.id ?? null, { agencyId: agencyId || null, type, travelerIds: [...selected] });
       if (r?.error) setError(r.error);
       else onClose();
     });
@@ -77,7 +78,7 @@ export function RoomModal({ open, onClose, data, room }: { open: boolean; onClos
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          {data.me.isMaster && (
+          {data.me.isSuperadmin && !room && (
             <div>
               <label className="label">Agence</label>
               <select

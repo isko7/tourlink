@@ -177,7 +177,8 @@ export async function updateTripAgency(
 /* ------------------------------------------------------------------ */
 
 const TravelerSchema = z.object({
-  agencyId: z.string().uuid("Agence invalide"),
+  /** Pris en compte uniquement pour le super-admin : les autres saisissent pour leur agence. */
+  agencyId: z.string().uuid("Agence invalide").nullable(),
   civility: z.enum(["Mr", "Mme", "Mlle", "Enf"]).nullable(),
   lastName: z.string().trim().max(80),
   firstName: z.string().trim().max(80),
@@ -203,9 +204,18 @@ export async function saveTraveler(tripId: string, travelerId: string | null, in
     await loadTripFor(actor, tripId);
     const t = TravelerSchema.parse(input);
     if (!t.lastName && !t.firstName && !t.isTourLeader) return { error: "Le nom est obligatoire." };
-    if (!canActForAgency(actor, t.agencyId)) throw new ForbiddenError();
+    const cur = travelerId
+      ? await db.query.travelers.findFirst({ where: and(eq(travelers.id, travelerId), eq(travelers.tripId, tripId)) })
+      : null;
+    if (travelerId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Voyageur introuvable");
+    // Une fiche saisie à la main appartient à l'agence de celui qui la crée ;
+    // une fiche existante garde son agence (seul le super-admin peut la changer).
+    const agencyId = actor.isSuperadmin ? t.agencyId ?? cur?.agencyId : cur ? cur.agencyId : actor.agencyId;
+    if (!agencyId) return { error: "Choisissez l'agence." };
+    await requireLinkedAgency(tripId, agencyId);
     const values = {
       ...t,
+      agencyId,
       lastName: upperName(t.lastName),
       firstName: upperName(t.firstName),
       maidenName: t.maidenName ? upperName(t.maidenName) : null,
@@ -219,12 +229,10 @@ export async function saveTraveler(tripId: string, travelerId: string | null, in
       matchKey: matchKey(t.lastName, t.firstName),
       updatedAt: new Date(),
     };
-    if (travelerId) {
-      const cur = await db.query.travelers.findFirst({ where: and(eq(travelers.id, travelerId), eq(travelers.tripId, tripId)) });
-      if (!cur || !canActForAgency(actor, cur.agencyId)) throw new NotFoundError("Voyageur introuvable");
-      // Changement d'agence : la chambre (propre à l'ancienne agence) est libérée.
-      const roomId = cur.agencyId === t.agencyId ? cur.roomId : null;
-      await db.update(travelers).set({ ...values, roomId }).where(eq(travelers.id, travelerId));
+    if (cur) {
+      // Changement d'agence (super-admin) : la chambre, propre à l'ancienne agence, est libérée.
+      const roomId = cur.agencyId === agencyId ? cur.roomId : null;
+      await db.update(travelers).set({ ...values, roomId }).where(eq(travelers.id, cur.id));
     } else {
       const [{ max }] = await db
         .select({ max: sql<number>`coalesce(max(${travelers.position}), 0)::int` })
@@ -253,6 +261,13 @@ export async function deleteTravelers(tripId: string, ids: string[]): Promise<Ac
   });
 }
 
+async function requireLinkedAgency(tripId: string, agencyId: string) {
+  const link = await db.query.tripAgencies.findFirst({
+    where: and(eq(tripAgencies.tripId, tripId), eq(tripAgencies.agencyId, agencyId)),
+  });
+  if (!link) throw new ForbiddenError("Votre agence n'est pas rattachée à ce dossier : ajoutez-la dans l'onglet Agences.");
+}
+
 async function removeEmptyRooms(tripId: string) {
   await db.execute(
     sql`delete from ${rooms} r where r.trip_id = ${tripId} and not exists (select 1 from ${travelers} t where t.room_id = r.id)`,
@@ -264,7 +279,8 @@ async function removeEmptyRooms(tripId: string) {
 /* ------------------------------------------------------------------ */
 
 const RoomSchema = z.object({
-  agencyId: z.string().uuid(),
+  /** Pris en compte uniquement pour le super-admin. */
+  agencyId: z.string().uuid().nullable(),
   type: z.enum(["single", "double", "twin", "triple", "quad", "other"]),
   travelerIds: z.array(z.string().uuid()).min(1, "Choisissez au moins un occupant").max(8),
 });
@@ -274,27 +290,30 @@ export async function saveRoom(tripId: string, roomId: string | null, input: z.i
   return guard(async (actor) => {
     await loadTripFor(actor, tripId);
     const r = RoomSchema.parse(input);
-    if (!canActForAgency(actor, r.agencyId)) throw new ForbiddenError();
+    const cur = roomId ? await db.query.rooms.findFirst({ where: and(eq(rooms.id, roomId), eq(rooms.tripId, tripId)) }) : null;
+    if (roomId && (!cur || !canActForAgency(actor, cur.agencyId))) throw new NotFoundError("Chambre introuvable");
+    // Nouvelle chambre : agence de l'utilisateur. Chambre existante : son agence d'origine.
+    const agencyId = cur ? cur.agencyId : actor.isSuperadmin ? r.agencyId : actor.agencyId;
+    if (!agencyId) return { error: "Choisissez l'agence." };
+    await requireLinkedAgency(tripId, agencyId);
     const occupants = await db
       .select({ id: travelers.id, agencyId: travelers.agencyId })
       .from(travelers)
       .where(and(eq(travelers.tripId, tripId), inArray(travelers.id, r.travelerIds)));
-    if (occupants.length !== r.travelerIds.length || occupants.some((o) => !canActForAgency(actor, o.agencyId))) {
-      throw new ForbiddenError("Occupant non autorisé.");
+    if (occupants.length !== r.travelerIds.length || occupants.some((o) => o.agencyId !== agencyId)) {
+      throw new ForbiddenError("Les occupants d'une chambre doivent appartenir à l'agence de la chambre.");
     }
     await db.transaction(async (tx) => {
       let id = roomId;
       if (id) {
-        const cur = await tx.query.rooms.findFirst({ where: and(eq(rooms.id, id), eq(rooms.tripId, tripId)) });
-        if (!cur || !canActForAgency(actor, cur.agencyId)) throw new NotFoundError("Chambre introuvable");
-        await tx.update(rooms).set({ type: r.type, agencyId: r.agencyId }).where(eq(rooms.id, id));
+        await tx.update(rooms).set({ type: r.type }).where(eq(rooms.id, id));
         await tx.update(travelers).set({ roomId: null }).where(eq(travelers.roomId, id));
       } else {
         const [{ max }] = await tx
           .select({ max: sql<number>`coalesce(max(${rooms.position}), 0)::int` })
           .from(rooms)
-          .where(and(eq(rooms.tripId, tripId), eq(rooms.agencyId, r.agencyId)));
-        [{ id }] = await tx.insert(rooms).values({ tripId, agencyId: r.agencyId, type: r.type, position: max + 1 }).returning({ id: rooms.id });
+          .where(and(eq(rooms.tripId, tripId), eq(rooms.agencyId, agencyId)));
+        [{ id }] = await tx.insert(rooms).values({ tripId, agencyId, type: r.type, position: max + 1 }).returning({ id: rooms.id });
       }
       await tx.update(travelers).set({ roomId: id, updatedAt: new Date() }).where(inArray(travelers.id, r.travelerIds));
     });

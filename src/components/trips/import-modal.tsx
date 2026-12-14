@@ -18,10 +18,12 @@ type Kind = "rooming" | "apis" | "excursion";
 interface Analysis {
   result: ParseResult;
   preview: { plan: ImportPlan; unregistered: number; existingCount: number };
-  canCreate: boolean;
   file: { name: string; size: number };
 }
 
+const DEPARTURE_CITIES = ["PARIS", "NANTES", "LYON", "TOULOUSE", "BORDEAUX", "MARSEILLE", "NICE", "LILLE", "BREST", "RENNES"];
+/** Limite de Vercel pour le corps d'une requête (4,5 Mo), avec une marge. */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const ACCEPT = ".pdf,.docx,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp";
 const HELP: Record<Kind, string> = {
   rooming:
@@ -45,13 +47,13 @@ export function ImportModal({
 }) {
   const router = useRouter();
   const { me } = data;
-  const defaultAgency = me.isMaster
-    ? data.agencies.find((a) => a.id === me.agencyId)?.id ?? (kind === "excursion" ? "all" : data.agencies[0]?.id ?? "")
-    : me.agencyId ?? "";
+  // Chaque agence importe en son nom ; seul le super-admin (sans agence) choisit.
+  const defaultAgency = me.isSuperadmin ? data.agencies[0]?.id ?? "" : me.agencyId ?? "";
   const [agencyId, setAgencyId] = useState(defaultAgency);
   const [excId, setExcId] = useState(excursionId ?? data.excursions[0]?.id ?? "");
   const agency = data.agencies.find((a) => a.id === agencyId);
   const [departure, setDeparture] = useState(agency?.defaultDeparture ?? "");
+  const [overrideDeparture, setOverrideDeparture] = useState(false);
   const [saleStatus, setSaleStatus] = useState("confirmed");
   const [removeMissing, setRemoveMissing] = useState(kind === "rooming");
   const [useAi, setUseAi] = useState(false);
@@ -79,6 +81,10 @@ export function ImportModal({
 
   async function analyze() {
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(`Fichier trop volumineux (${(file.size / 1024 / 1024).toFixed(1)} Mo, maximum 4 Mo) : enregistrez-le en PDF compressé ou scannez en noir et blanc.`);
+      return;
+    }
     setBusy("analyze");
     setError(null);
     const form = new FormData();
@@ -86,7 +92,10 @@ export function ImportModal({
     form.set("kind", kind);
     form.set("agencyId", agencyId);
     if (kind === "excursion") form.set("excursionId", excId);
-    if (kind !== "excursion" && departure) form.set("defaultDeparture", departure);
+    if (kind !== "excursion" && departure) {
+      form.set("defaultDeparture", departure);
+      if (overrideDeparture) form.set("departureMode", "override");
+    }
     if (kind === "rooming") form.set("defaultStatus", saleStatus);
     form.set("removeMissing", String(removeMissing));
     if (useAi) form.set("mode", "ai");
@@ -165,7 +174,7 @@ export function ImportModal({
     kind === "excursion"
       ? `Importer des inscriptions — ${data.excursions.find((e) => e.id === excId)?.name ?? "excursion"}`
       : `Importer une ${KIND_LABEL[kind].toLowerCase() === "apis" ? "liste APIS" : "rooming list"}`;
-  const agencyLabel = agencyId === "all" ? "toutes les agences" : agency?.name ?? "";
+  const agencyLabel = agency?.name ?? "";
 
   let footer: React.ReactNode;
   if (done) footer = <Button variant="primary" onClick={close}>Fermer</Button>;
@@ -241,11 +250,6 @@ export function ImportModal({
                   <li key={i}>{w}</li>
                 ))}
               </ul>
-            </Alert>
-          )}
-          {!analysis.canCreate && counts.create > 0 && (
-            <Alert tone="warning">
-              Les personnes non reconnues ne seront pas créées (import « toutes agences ») : choisissez une agence pour les ajouter.
             </Alert>
           )}
           {people.length === 0 ? (
@@ -405,12 +409,12 @@ export function ImportModal({
                 <span className="font-medium text-accent">Choisissez un fichier</span> ou déposez-le ici
               </span>
             )}
-            <span className="text-xs text-muted">Word, Excel, CSV, PDF{data.aiAvailable ? ", scan ou photo" : ""}</span>
+            <span className="text-xs text-muted">Word, Excel, CSV, PDF{data.aiAvailable ? ", scan ou photo" : ""} · 4 Mo max.</span>
             <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {me.isMaster && (
+            {me.isSuperadmin && (
               <div>
                 <label className="label">Agence concernée</label>
                 <select
@@ -421,7 +425,6 @@ export function ImportModal({
                   }}
                   className="field"
                 >
-                  {kind === "excursion" && <option value="all">Toutes les agences (liste fusionnée)</option>}
                   {data.agencies.map((a) => (
                     <option key={a.id} value={a.id}>{a.name}</option>
                   ))}
@@ -440,8 +443,26 @@ export function ImportModal({
             )}
             {kind !== "excursion" && (
               <div>
-                <label className="label">Ville de départ par défaut</label>
-                <input value={departure} onChange={(e) => setDeparture(e.target.value)} placeholder="PARIS, NANTES, LYON…" className="field" />
+                <label className="label" htmlFor="import-departure">Ville de départ</label>
+                <input
+                  id="import-departure"
+                  list="departure-cities"
+                  value={departure}
+                  onChange={(e) => setDeparture(e.target.value.toUpperCase())}
+                  placeholder="Choisir ou saisir…"
+                  className="field uppercase"
+                />
+                <datalist id="departure-cities">
+                  {DEPARTURE_CITIES.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+                {departure && (
+                  <label className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+                    <input type="checkbox" checked={overrideDeparture} onChange={(e) => setOverrideDeparture(e.target.checked)} className="accent-[var(--accent)]" />
+                    Remplacer aussi les départs indiqués dans le fichier
+                  </label>
+                )}
               </div>
             )}
             {kind === "rooming" && (

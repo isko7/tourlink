@@ -6,10 +6,10 @@ Plateforme commune à plusieurs agences de voyages : chaque agence charge **sa**
 
 | | |
 |---|---|
-| **Dossiers de voyage** | Créés par les agences *master* : destination, référence, dates, nombre de places, agences participantes, statut. |
-| **Rooming list** | Import par agence (le fichier reçu écrase les chambres de l'agence), saisie manuelle des chambres, villes de départ, état de vente (confirmé / request / option), tour leader. |
+| **Dossiers de voyage** | Créés par les agences *master* : destination, référence, dates, nombre de places (illimité si non renseigné : « X / ∞ »), agences participantes, statut. |
+| **Rooming list** | Import par agence, par glisser-déposer ou sélection du fichier (le fichier reçu écrase les chambres de l'agence) ; ville de départ choisie dans la fenêtre d'import ; saisie manuelle des chambres ; état de vente (confirmé / request / option) ; tour leader. |
 | **APIS** | Import par agence, rapprochement automatique avec les voyageurs déjà présents (« BROCHER Jean-Jacques » = « BROCHER JEAN JACQUES »), contrôle de complétude et de validité des pièces (6 mois après le retour). |
-| **Excursions** | Créées par les masters ; inscriptions à la main ou par import de liste (par agence ou liste fusionnée « toutes agences »). |
+| **Excursions** | Créées par les masters ; chaque agence inscrit ses clients à la main ou en important sa liste. |
 | **Exports fusionnés** | Rooming list **Word / PDF / Excel** (code couleur par agence, légende, colonne « Départ » automatique) ; APIS **Excel / CSV / PDF** ; excursions **une par une ou toutes** (un onglet ou une page par excursion). |
 | **Droits** | Super-admin, agences master, agences partenaires ; administrateurs et utilisateurs par agence. Une agence partenaire ne voit que ses clients et le remplissage global du voyage (X / max). |
 | **Historique** | Chaque import est tracé (fichier, agence, utilisateur, ajouts / mises à jour / suppressions, alertes). |
@@ -24,7 +24,10 @@ Plateforme commune à plusieurs agences de voyages : chaque agence charge **sa**
 | Créer / modifier un dossier, ses agences, ses excursions | ✓ | ✓ | |
 | Voir les dossiers | tous | tous | ceux où elle participe |
 | Voir les voyageurs | tous | tous | les siens + total du voyage |
-| Importer / saisir / supprimer | pour toute agence | pour toute agence | pour elle-même |
+| Importer un fichier | au nom de l'agence choisie | en son nom | en son nom |
+| Saisir à la main (voyageur, chambre) | pour l'agence choisie | rattaché à son agence | rattaché à son agence |
+| Modifier / supprimer des lignes | toutes | toutes | les siennes |
+| Gérer les inscriptions aux excursions | toutes | toutes | les siennes |
 | Exports | fusionnés | fusionnés | ses propres données |
 
 ## Architecture
@@ -66,7 +69,7 @@ npm run dev                         # http://localhost:3000
 | `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` | Compte super-admin créé par `db:seed`. |
 | `ANTHROPIC_API_KEY` | Active la lecture IA (scans, photos, formats inconnus). Facultatif. |
 | `ANTHROPIC_MODEL` | Modèle utilisé pour la lecture IA (défaut `claude-opus-5-5`). |
-| `MAX_UPLOAD_MB` | Taille maximale d'un fichier importé (défaut 25). |
+| `MAX_UPLOAD_MB` | Taille maximale d'un fichier importé (défaut 4, imposé par Vercel). |
 
 ### Scripts
 
@@ -78,12 +81,34 @@ npm run dev                         # http://localhost:3000
 | `npm run db:generate` | Génère une migration après modification de `src/db/schema.ts`. |
 | `npm run db:migrate` / `db:seed` / `db:studio` | Migrations, données initiales, explorateur de base. |
 
-## Déploiement
+## Déploiement (Vercel) et environnements dev / prod
 
-Toute plateforme Node.js convient (Vercel, Railway, Render, Scaleway, serveur avec Docker…). Prévoir :
-- une base PostgreSQL managée (`DATABASE_URL`), puis `npm run db:migrate` à chaque mise en production ;
-- un délai d'exécution suffisant pour la route d'analyse si la lecture IA est activée (`maxDuration = 300` s) ;
-- HTTPS (le cookie de session est `secure` en production).
+Deux environnements, chacun avec **sa propre base** :
+
+| | Branche Git | Vercel | Base |
+|---|---|---|---|
+| **Production** | `main` | environnement *Production* (votre domaine) | base de production |
+| **Développement / recette** | `develop` | environnement *Preview* de la branche `develop` (URL fixe, ex. `dev.votre-domaine.fr`) | base de développement (branche Neon) |
+
+Les autres branches et les pull requests obtiennent aussi une URL de prévisualisation sur la base de développement.
+
+Mise en place, une seule fois :
+1. Importer le dépôt dans Vercel (framework Next.js détecté ; `vercel.json` est déjà fourni).
+2. **Storage → Neon** (Vercel Marketplace) : créer la base de production, puis une branche Neon pour le développement.
+3. **Settings → Environment Variables** :
+   - `DATABASE_URL` : URL *pooled* de la base de prod, cochée **Production** seulement ; URL de la branche de dev, cochée **Preview** ;
+   - `ANTHROPIC_API_KEY` (et `ANTHROPIC_MODEL` si besoin) : Production et Preview ;
+   - `MAX_UPLOAD_MB=4`.
+4. **Settings → Domains** : votre domaine sur `main`, un sous-domaine (ex. `dev.`) rattaché à la branche `develop`.
+5. Créer le super-administrateur de chaque base, depuis votre poste :
+   `DATABASE_URL=<url> SEED_SUPERADMIN_EMAIL=... SEED_SUPERADMIN_PASSWORD=... npm run db:seed`
+
+Ensuite, chaque `git push` déploie automatiquement, et **les migrations s'appliquent à la base de l'environnement concerné avant le build** (`vercel.json` : `npm run db:migrate && npm run build`). Circuit conseillé : développer sur `develop` (ou des branches de fonctionnalité fusionnées dans `develop`), valider sur l'URL de dev, puis fusionner `develop` dans `main` pour mettre en production.
+
+Contraintes Vercel prises en compte :
+- requêtes limitées à 4,5 Mo : import limité à 4 Mo par fichier (message explicite au-delà) ;
+- la route d'analyse dispose de 300 s (lecture IA des gros documents) ;
+- cookies de session `secure` en production (HTTPS fourni par Vercel).
 
 ## Arborescence
 
@@ -112,3 +137,4 @@ Dans la plupart des cas, rien à faire : les en-têtes de colonnes et les mises 
 - Les anciens formats binaires `.doc` et `.xls` ne sont pas lus : enregistrez-les en `.docx` / `.xlsx` (ou PDF).
 - Sans clé `ANTHROPIC_API_KEY`, les PDF scannés et les photos ne peuvent pas être lus.
 - Les fichiers d'origine ne sont pas conservés : seules les données extraites et l'historique des imports sont stockés.
+- Fichiers limités à 4 Mo par import (limite de Vercel).

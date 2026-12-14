@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canActForAgency, loadTripFor } from "@/lib/auth/permissions";
+import { loadTripFor } from "@/lib/auth/permissions";
 import { apiHandler } from "@/lib/api";
 import { commitImport } from "@/lib/import/apply";
 import { resolveScope } from "@/lib/import/scope";
@@ -46,7 +46,6 @@ export const POST = apiHandler<{ params: Promise<{ id: string }> }>(async (req, 
   const trip = await loadTripFor(actor, id);
   const body = BodySchema.parse(await req.json());
   const { scope, createAgencyId, logAgencyId } = await resolveScope(actor, trip, body.kind, body.agencyId, body.excursionId);
-  if (scope.agencyId && !canActForAgency(actor, scope.agencyId)) return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   const people = body.people;
   const excluded = new Set(body.excluded);
   // Lignes vides : ignorées comme si elles avaient été décochées.

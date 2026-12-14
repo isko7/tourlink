@@ -8,7 +8,7 @@ import { saveTraveler, type TravelerInput } from "@/lib/actions/trips";
 import type { Traveler } from "@/db/schema";
 import type { WorkspaceData } from "./types";
 
-function blank(agencyId: string, departure: string | null): TravelerInput {
+function blank(agencyId: string | null, departure: string | null): TravelerInput {
   return {
     agencyId,
     civility: null,
@@ -42,7 +42,9 @@ export function TravelerModal({
   data: WorkspaceData;
   traveler: Traveler | null;
 }) {
-  const myAgency = data.agencies.find((a) => a.id === data.me.agencyId) ?? data.agencies[0];
+  // Saisie manuelle : la fiche est rattachée à l'agence de l'utilisateur (choix libre pour le super-admin).
+  const myAgency = data.agencies.find((a) => a.id === data.me.agencyId) ?? (data.me.isSuperadmin ? data.agencies[0] : undefined);
+  const agencyName = data.agencies.find((a) => a.id === (traveler?.agencyId ?? myAgency?.id))?.name ?? "Votre agence";
   const [v, setV] = useState<TravelerInput>(() =>
     traveler
       ? {
@@ -65,7 +67,7 @@ export function TravelerModal({
           isTourLeader: traveler.isTourLeader,
           notes: traveler.notes,
         }
-      : blank(myAgency?.id ?? "", myAgency?.defaultDeparture ?? null),
+      : blank(myAgency?.id ?? null, myAgency?.defaultDeparture ?? null),
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -98,17 +100,19 @@ export function TravelerModal({
     >
       <div className="space-y-5">
         <section className="grid gap-3 sm:grid-cols-6">
-          {data.me.isMaster && (
-            <div className="sm:col-span-3">
-              <label className="label">Agence</label>
-              <select value={v.agencyId} onChange={(e) => set("agencyId", e.target.value)} className="field">
+          <div className="sm:col-span-3">
+            <label className="label">Agence</label>
+            {data.me.isSuperadmin ? (
+              <select value={v.agencyId ?? ""} onChange={(e) => set("agencyId", e.target.value)} className="field">
                 {data.agencies.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
-            </div>
-          )}
-          <div className={data.me.isMaster ? "sm:col-span-3" : "sm:col-span-6"}>
+            ) : (
+              <p className="field bg-surface-2 text-muted">{agencyName}</p>
+            )}
+          </div>
+          <div className="sm:col-span-3">
             <label className="label">État de la vente</label>
             <select value={v.saleStatus} onChange={(e) => set("saleStatus", e.target.value as TravelerInput["saleStatus"])} className="field">
               <option value="confirmed">Confirmé</option>
