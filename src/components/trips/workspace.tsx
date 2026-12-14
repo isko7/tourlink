@@ -36,7 +36,8 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
   };
 
   const mine = me.agencyId ? totals.byAgency[me.agencyId]?.pax ?? 0 : 0;
-  const visible = data.travelers.filter((t) => !t.isTourLeader);
+  // APIS completeness only covers travelers whose identity the user can see.
+  const visible = data.travelers.filter((t) => !t.isTourLeader && !t.masked);
   const apisDone = visible.filter((t) => t.birthDate && t.docNumber && t.docExpiryDate && t.nationality).length;
 
   return (
@@ -91,7 +92,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
             {me.manages ? (totals.tl ? `+ ${totals.tl} tour leader` : "Aucun tour leader") : `dont ${mine} de votre agence`}
           </p>
         </Kpi>
-        <Kpi icon={<BedDouble className="size-4" />} label={me.manages ? "Chambres" : "Vos chambres"}>
+        <Kpi icon={<BedDouble className="size-4" />} label="Chambres">
           <p className="text-xl font-semibold tabular-nums">{data.rooms.length}</p>
           <p className="text-xs text-muted">{data.travelers.filter((t) => !t.roomId).length} voyageur(s) sans chambre</p>
         </Kpi>
@@ -105,7 +106,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
         <Kpi icon={<Mountain className="size-4" />} label="Excursions">
           <p className="text-xl font-semibold tabular-nums">{data.excursions.length}</p>
           <p className="text-xs text-muted">
-            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s){me.manages ? "" : " de vos clients"}
+            {data.excursions.reduce((n, e) => n + e.travelerIds.length, 0)} inscription(s)
           </p>
         </Kpi>
       </div>
@@ -136,7 +137,7 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
       {tab === "settings" && me.manages && <SettingsTab data={data} />}
       {!me.manages && (
         <p className="flex items-center gap-1.5 text-xs text-muted">
-          <UserRound className="size-3.5" /> Vous ne voyez et ne modifiez que les clients de votre agence.
+          <UserRound className="size-3.5" /> Vous voyez tous les voyageurs du dossier, mais l'identité des clients des autres agences est masquée et vous ne modifiez que les vôtres.
         </p>
       )}
     </div>

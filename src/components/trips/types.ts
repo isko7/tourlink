@@ -21,7 +21,8 @@ export interface WorkspaceData {
   agencies: WorkspaceAgency[];
   /** Active agencies not yet linked (offered for adding, masters only). */
   otherAgencies: { id: string; name: string }[];
-  travelers: Traveler[];
+  /** `masked`: another agency's traveler whose identity details are hidden (shown as MASK). */
+  travelers: (Traveler & { masked: boolean })[];
   rooms: Room[];
   excursions: (Excursion & { travelerIds: string[]; totalRegistered: number })[];
   totals: { pax: number; tl: number; byAgency: Record<string, { pax: number; tl: number }> };

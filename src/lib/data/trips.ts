@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, ilike, lt, or, sql, type SQL } from "drizzle-o
 import { db } from "@/db";
 import { agencies, excursionRegistrations, excursions, imports, rooms, tripAgencies, travelers, trips, users } from "@/db/schema";
 import { visibleAgencyFilter } from "@/lib/auth/permissions";
+import { maskTraveler } from "@/lib/privacy";
 import type { Actor } from "@/lib/auth/session";
 
 export const PAGE_SIZE = 30;
@@ -86,12 +87,14 @@ export async function listTrips(
   };
 }
 
-/** Everything needed to display a trip (limited to the user's agency unless they manage the trip). */
+/**
+ * Everything needed to display a trip. Every agency sees all travelers, rooms and excursion
+ * sign-ups; agencies that do not manage the trip get other agencies' identity details masked.
+ */
 export async function loadTripView(actor: Actor, trip: { id: string; createdByAgencyId: string | null }) {
   const tripId = trip.id;
+  // null when the user manages the trip, otherwise their own agency
   const own = visibleAgencyFilter(actor, trip);
-  const tFilter = own ? and(eq(travelers.tripId, tripId), eq(travelers.agencyId, own)) : eq(travelers.tripId, tripId);
-  const rFilter = own ? and(eq(rooms.tripId, tripId), eq(rooms.agencyId, own)) : eq(rooms.tripId, tripId);
 
   const [linkRows, travelerRows, roomRows, excursionRows, totals, importRows] = await Promise.all([
     db
@@ -108,8 +111,8 @@ export async function loadTripView(actor: Actor, trip: { id: string; createdByAg
       .innerJoin(agencies, eq(agencies.id, tripAgencies.agencyId))
       .where(eq(tripAgencies.tripId, tripId))
       .orderBy(asc(tripAgencies.createdAt)),
-    db.select().from(travelers).where(tFilter).orderBy(asc(travelers.position), asc(travelers.createdAt)),
-    db.select().from(rooms).where(rFilter).orderBy(asc(rooms.position)),
+    db.select().from(travelers).where(eq(travelers.tripId, tripId)).orderBy(asc(travelers.position), asc(travelers.createdAt)),
+    db.select().from(rooms).where(eq(rooms.tripId, tripId)).orderBy(asc(rooms.position)),
     db.select().from(excursions).where(eq(excursions.tripId, tripId)).orderBy(asc(excursions.position), asc(excursions.date), asc(excursions.createdAt)),
     db
       .select({
@@ -147,7 +150,7 @@ export async function loadTripView(actor: Actor, trip: { id: string; createdByAg
         .select({ excursionId: excursionRegistrations.excursionId, travelerId: excursionRegistrations.travelerId })
         .from(excursionRegistrations)
         .innerJoin(travelers, eq(travelers.id, excursionRegistrations.travelerId))
-        .where(tFilter)
+        .where(eq(travelers.tripId, tripId))
     : [];
   const registeredCount = excursionRows.length
     ? await db
@@ -163,7 +166,7 @@ export async function loadTripView(actor: Actor, trip: { id: string; createdByAg
     agencies: linkRows
       .map((a) => ({ ...a, color: (a.colorOverride || a.color).replace("#", ""), isCreator: a.id === trip.createdByAgencyId }))
       .sort((a, b) => Number(b.isCreator) - Number(a.isCreator)),
-    travelers: travelerRows,
+    travelers: travelerRows.map((t) => (own && t.agencyId !== own ? maskTraveler(t) : { ...t, masked: false })),
     rooms: roomRows,
     excursions: excursionRows.map((e) => ({
       ...e,

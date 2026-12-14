@@ -41,7 +41,7 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
         description={
           data.me.manages
             ? "Toutes les agences. La couleur de chaque agence est reprise dans l'export Word / PDF."
-            : "Vos chambres uniquement. Recharger votre rooming list remplace vos chambres actuelles."
+            : "Chambres de toutes les agences. Vous ne modifiez que les vôtres ; recharger votre rooming list remplace vos chambres actuelles."
         }
         actions={
           <>
@@ -97,14 +97,18 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
                         )}
                       </span>
                       {deps.length > 0 && <span className="text-xs text-muted">Départ {deps.join(" / ")}</span>}
-                      {agency && data.me.manages && <AgencyChip name={agency.shortName} color={agency.color} className="w-24" />}
-                      <button
-                        onClick={() => setRoomModal({ room: r })}
-                        className="rounded-md p-1 text-muted opacity-0 transition hover:bg-surface hover:text-fg group-hover:opacity-100 focus:opacity-100"
-                        aria-label="Modifier la chambre"
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
+                      {agency && <AgencyChip name={agency.shortName} color={agency.color} className="w-24" />}
+                      {(data.me.manages || r.agencyId === data.me.agencyId) ? (
+                        <button
+                          onClick={() => setRoomModal({ room: r })}
+                          className="rounded-md p-1 text-muted opacity-0 transition hover:bg-surface hover:text-fg group-hover:opacity-100 focus:opacity-100"
+                          aria-label="Modifier la chambre"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                      ) : (
+                        <span className="size-5.5" />
+                      )}
                     </li>
                   );
                 })}
@@ -121,13 +125,13 @@ export function RoomingTab({ data }: { data: WorkspaceData }) {
                 {unassigned.map((t) => (
                   <span key={t.id} className="rounded-lg border border-border px-2 py-1 text-sm">
                     {travelerName(t)}
-                    {data.me.manages && <span className="ml-1.5 text-xs text-muted">{agencyById.get(t.agencyId)?.shortName}</span>}
+                    <span className="ml-1.5 text-xs text-muted">{agencyById.get(t.agencyId)?.shortName}</span>
                   </span>
                 ))}
               </div>
             </section>
           )}
-          {data.me.manages && (
+          {data.agencies.length > 1 && (
             <section className="flex flex-wrap gap-x-5 gap-y-1 px-5 py-3 text-xs text-muted">
               {data.agencies.map((a) => {
                 const c = data.totals.byAgency[a.id];
