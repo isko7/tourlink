@@ -20,14 +20,14 @@ import type { Tab, WorkspaceData } from "./types";
 export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initialTab: Tab }) {
   const { trip, me, totals } = data;
   const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: "rooming", label: "Rooming list", count: data.rooms.length },
     { key: "travelers", label: "Voyageurs & APIS", count: data.travelers.length },
+    { key: "rooming", label: "Rooming list", count: data.rooms.length },
     { key: "excursions", label: "Excursions", count: data.excursions.length },
     ...(me.manages ? [{ key: "agencies" as Tab, label: "Agences", count: data.agencies.length }] : []),
     { key: "history", label: "Historique" },
     ...(me.manages ? [{ key: "settings" as Tab, label: "Paramètres" }] : []),
   ];
-  const [tab, setTab] = useState<Tab>(tabs.some((t) => t.key === initialTab) ? initialTab : "rooming");
+  const [tab, setTab] = useState<Tab>(tabs.some((t) => t.key === initialTab) ? initialTab : "travelers");
   const select = (t: Tab) => {
     setTab(t);
     const url = new URL(window.location.href);
@@ -63,12 +63,12 @@ export function TripWorkspace({ data, initialTab }: { data: WorkspaceData; initi
             variant="primary"
             label={me.manages ? "Exports fusionnés" : "Exporter mes données"}
             items={[
-              { label: "Rooming list", hint: "Word", href: exportUrl(trip.id, "rooming", "docx") },
-              { label: "Rooming list", hint: "PDF", href: exportUrl(trip.id, "rooming", "pdf") },
-              { label: "Rooming list", hint: "Excel", href: exportUrl(trip.id, "rooming", "xlsx") },
               { label: "APIS", hint: "Excel", href: exportUrl(trip.id, "apis", "xlsx") },
               { label: "APIS", hint: "CSV", href: exportUrl(trip.id, "apis", "csv") },
               { label: "APIS", hint: "PDF", href: exportUrl(trip.id, "apis", "pdf") },
+              { label: "Rooming list", hint: "Word", href: exportUrl(trip.id, "rooming", "docx") },
+              { label: "Rooming list", hint: "PDF", href: exportUrl(trip.id, "rooming", "pdf") },
+              { label: "Rooming list", hint: "Excel", href: exportUrl(trip.id, "rooming", "xlsx") },
               ...(data.excursions.length
                 ? [
                     { label: "Toutes les excursions", hint: "Excel", href: exportUrl(trip.id, "excursion", "xlsx", "all") },

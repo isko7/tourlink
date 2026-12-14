@@ -46,7 +46,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
 
   return (
     <TripWorkspace
-      initialTab={(tab as Tab) ?? "rooming"}
+      initialTab={(tab as Tab) ?? "travelers"}
       data={{
         trip: {
           id: trip.id,
