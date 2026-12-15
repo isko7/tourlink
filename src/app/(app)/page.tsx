@@ -46,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               ? "Tous les dossiers, toutes agences confondues."
               : actor.isMaster
                 ? "Les dossiers créés par votre agence et ceux auxquels elle participe."
-                : `Les dossiers auxquels ${actor.agencyName} participe. Vous ne voyez que vos propres clients.`}
+                : `Les dossiers auxquels ${actor.agencyName} participe. Vous voyez tous les voyageurs, mais l'identité des clients des autres agences est masquée.`}
           </p>
         </div>
         {actor.isMaster && (
